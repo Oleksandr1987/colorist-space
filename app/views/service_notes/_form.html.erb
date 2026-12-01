@@ -20,7 +20,7 @@
      data-wizard-next-label-value="<%= t('wizard.next') %>"
      data-wizard-save-label-value="<%= t('common.save') %>"
 
-     data-unsaved-changes-stream-save-value="true"
+     data-unsaved-changes-stream-save-value="<%= @service_note.persisted? %>"
      data-unsaved-changes-back-url-value="<%= client_path(@client) %>">
   <%= form_with(model: [@client, @service_note], html: { multipart: true }, data: { unsaved_changes_target: "form" }) do |f| %>
 
@@ -34,7 +34,8 @@
       </div>
     <% end %>
 
-    <%= hidden_field_tag :appointment_id, params[:appointment_id] %>
+    <%= hidden_field_tag :appointment_id, @appointment.id %>
+    <%= hidden_field_tag :step, params[:step].presence || 0, data: { wizard_target: "currentStep" } %>
     <!-- TOP BAR -->
     <div class="wizard-top">
       <button type="button" data-action="click->unsaved-changes#close">

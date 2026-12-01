@@ -54,7 +54,8 @@ export default class extends Controller {
     this.dependencies = [
       {identifier: "phone-mask", readyAttribute: "data-unsaved-ready-phone-mask"},
       {identifier: "service-selector", readyAttribute: "data-unsaved-ready-service-selector"},
-      {identifier: "datepicker", readyAttribute: "data-unsaved-ready-datepicker"}
+      {identifier: "datepicker", readyAttribute: "data-unsaved-ready-datepicker"},
+      {identifier: "service-note", readyAttribute: "data-unsaved-ready-service-note"}
     ]
 
     this.finishInitialization()
@@ -97,12 +98,18 @@ export default class extends Controller {
     if (!this.isInitializing) return
 
     const allReady = this.dependencies.every(dependency => {
-      const elements = Array.from(this.formTarget.querySelectorAll(`[data-controller~="${dependency.identifier}"]`))
+      const selector = `[data-controller~="${dependency.identifier}"]`
+      const elements = Array.from(this.formTarget.querySelectorAll(selector))
+
+      if (this.formTarget.matches(selector)) {
+        elements.push(this.formTarget)
+      }
 
       if (
-        this.formTarget.matches(`[data-controller~="${dependency.identifier}"]`)
+        this.element !== this.formTarget &&
+        this.element.matches(selector)
       ) {
-        elements.push(this.formTarget)
+        elements.push(this.element)
       }
 
       return elements.every(element => element.hasAttribute(dependency.readyAttribute))
@@ -122,7 +129,13 @@ export default class extends Controller {
   formState() {
     const entries = Array.from(new FormData(this.formTarget).entries())
       .filter(([name, value]) => {
-        if (name === "authenticity_token") return false
+        if (["authenticity_token", "step"].includes(name)) {
+          return false
+        }
+
+        if (name.endsWith("[modal_dummy][]")) {
+          return false
+        }
 
         if (value instanceof File && !value.name && value.size === 0) {
           return false
@@ -167,6 +180,10 @@ export default class extends Controller {
   }
 
   markDirty() {
+    if (this.isInitializing && !this.hasUserChanged) {
+      return
+    }
+
     this.externalDirty = true
     this.isDirty = true
   }
@@ -286,24 +303,32 @@ export default class extends Controller {
 
     this.isDirty = false
     this.externalDirty = false
-    this.initialState = this.formState()
 
     const shouldNavigate = this.saveBeforeLeaving && this.streamSaveValue
+
     this.saveBeforeLeaving = false
 
-    if (!shouldNavigate) {
-      this.pendingUrl = null
-      this.pendingHistory = false
-      return
-    }
+    queueMicrotask(() => {
+      if (!this.element.isConnected) return
 
-    this.isLeaving = true
+      this.initialState = this.formState()
+      this.isDirty = false
+      this.externalDirty = false
 
-    if (this.pendingUrl) {
-      Turbo.visit(this.pendingUrl)
-    } else if (this.pendingHistory) {
-      this.goBack()
-    }
+      if (!shouldNavigate) {
+        this.pendingUrl = null
+        this.pendingHistory = false
+        return
+      }
+
+      this.isLeaving = true
+
+      if (this.pendingUrl) {
+        Turbo.visit(this.pendingUrl)
+      } else if (this.pendingHistory) {
+        this.goBack()
+      }
+    })
   }
 }
 

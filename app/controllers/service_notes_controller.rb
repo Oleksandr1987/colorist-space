@@ -9,6 +9,11 @@ class ServiceNotesController < ApplicationController
 
   def new
     @appointment = current_user.appointments.where(client_id: @client.id).find(params[:appointment_id])
+
+    if (service_note = @appointment.service_note)
+      return redirect_to edit_client_service_note_path(@client, service_note, step: params[:step])
+    end
+
     @service_note = @client.service_notes.build(user: current_user, appointment: @appointment)
     @selected_service_ids = @appointment.service_ids
   end
@@ -43,13 +48,7 @@ class ServiceNotesController < ApplicationController
 
       attach_photos
 
-      respond_to do |format|
-        format.turbo_stream
-
-        format.html do
-          redirect_to edit_client_service_note_path(@client, @service_note)
-        end
-      end
+      redirect_to edit_client_service_note_path(@client, @service_note, step: params[:step]), status: :see_other
     else
       @appointment = @service_note.appointment
       @selected_service_ids = service_ids || []
@@ -198,11 +197,13 @@ class ServiceNotesController < ApplicationController
   end
 
   def parse_care_products
-    value =params.dig(:service_note, :care_products)
+    value = params.dig(:service_note, :care_products)
 
     return [] if value.blank?
 
     items = JSON.parse(value)
+
+    return [] unless items.is_a?(Array)
 
     existing_products =
       Array(@service_note&.care_products).index_by do |item|
@@ -210,6 +211,8 @@ class ServiceNotesController < ApplicationController
       end
 
     items.filter_map do |item|
+      next unless item.is_a?(Hash)
+
       product = current_user.care_products.find_by(id: item["care_product_id"])
 
       next unless product

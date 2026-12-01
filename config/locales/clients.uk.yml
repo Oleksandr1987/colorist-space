@@ -157,6 +157,9 @@ uk:
     gallery: "ГAЛЕРЕЯ"
     camera: "КAМЕРA"
     remove: "Видалити фото"
+    preview: "Перегляд фото"
+    add_more: "Додати ще фото"
+    preview_hint: "Фото будуть збережені разом із записом"
 
   date:
     formats:

@@ -10,7 +10,8 @@ export default class extends Controller {
     "nextLabel",
     "nextIcon",
     "saveIcon",
-    "prevButton"
+    "prevButton",
+    "currentStep"
   ]
 
   static values = {
@@ -89,6 +90,10 @@ export default class extends Controller {
   }
 
   update() {
+    if (this.hasCurrentStepTarget) {
+      this.currentStepTarget.value = this.current
+    }
+
     this.steps.forEach((element, index) => {
       element.classList.toggle("active", index === this.current)
     })

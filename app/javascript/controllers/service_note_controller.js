@@ -31,7 +31,11 @@ export default class extends Controller {
 
   connect() {
     this.services = []
-    this.handleServicesChanged = event => { this.updateServices(event.detail?.services || []) }
+
+    this.handleServicesChanged = event => {
+      this.updateServices(event.detail?.services || [])
+    }
+
     this.handleRefresh = () => this.refreshReceipt()
     this.handleCareProductsChanged = () => this.refreshReceipt()
     this.handleFormulaChanged = () => this.refreshReceipt()
@@ -44,6 +48,14 @@ export default class extends Controller {
 
     this.loadInitialServices()
     this.refreshReceipt()
+
+    this.element.setAttribute("data-unsaved-ready-service-note", "true")
+
+    this.element.dispatchEvent(
+      new CustomEvent("unsaved-changes:ready", {
+        bubbles: true, detail: { controller: "service-note" }
+      })
+    )
   }
 
   disconnect() {
@@ -52,6 +64,8 @@ export default class extends Controller {
     window.removeEventListener("formula:colorAmountChanged", this.handleFormulaChanged)
     window.removeEventListener("care-products:changed", this.handleCareProductsChanged)
     window.removeEventListener("service-note:refresh", this.handleRefresh)
+
+    this.element.removeAttribute("data-unsaved-ready-service-note")
   }
 
   number(value) {

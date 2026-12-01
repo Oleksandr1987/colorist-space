@@ -1,4 +1,6 @@
 class ServiceNote < ApplicationRecord
+  attribute :care_products, :json, default: -> { [] }
+
   belongs_to :user
   belongs_to :client
   belongs_to :appointment
