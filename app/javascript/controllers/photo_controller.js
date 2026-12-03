@@ -2,7 +2,21 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["modal", "modalImage", "photo", "photoContainer", "dot", "mainButton", "heart", "previewGrid", "input", "picker"]
+  static targets = [
+    "modal",
+    "modalImage",
+    "photo",
+    "photoContainer",
+    "dot",
+    "mainButton",
+    "heart",
+    "previewGrid",
+    "input",
+    "picker",
+    "previewModal",
+    "modalPreviewGrid",
+    "addMore"
+  ]
 
   static values = {
     photos: Array,
@@ -15,6 +29,7 @@ export default class extends Controller {
 
   connect() {
     this.pendingFiles = []
+    this.previewFiles = []
 
     this.handleSubmitEnd = this.handleSubmitEnd.bind(this)
     this.element.closest("form")?.addEventListener("turbo:submit-end", this.handleSubmitEnd)
@@ -98,19 +113,22 @@ export default class extends Controller {
     const picker = event.currentTarget
     const newFiles = Array.from(picker.files).filter(file => file.type.startsWith("image/"))
 
+    picker.value = ""
+
+    if (newFiles.length === 0) return
+
     newFiles.forEach(file => {
-      this.pendingFiles.push({
+      this.previewFiles.push({
         id: crypto.randomUUID(),
         file
       })
     })
 
-    picker.value = ""
+    this.renderModalPreviews()
 
-    this.syncInput()
-    this.renderPendingPreviews()
-
-    window.dispatchEvent(new CustomEvent("wizard:changed"))
+    if (!this.previewModalTarget.open) {
+      this.previewModalTarget.showModal()
+    }
   }
 
   syncInput() {
@@ -125,50 +143,109 @@ export default class extends Controller {
     this.inputTarget.files = dataTransfer.files
   }
 
+  confirmPreview() {
+    if (this.previewFiles.length === 0) {
+      this.cancelPreview()
+      return
+    }
+
+    this.pendingFiles.push(...this.previewFiles)
+    this.previewFiles = []
+
+    this.renderModalPreviews()
+    this.previewModalTarget.close()
+
+    this.syncInput()
+    this.renderPendingPreviews()
+
+    window.dispatchEvent(new CustomEvent("wizard:changed"))
+  }
+
+  cancelPreview(event) {
+    event?.preventDefault()
+
+    this.previewFiles = []
+
+    this.renderModalPreviews()
+
+    if (this.previewModalTarget.open) {
+      this.previewModalTarget.close()
+    }
+  }
+
+  removePreview(event) {
+    event.preventDefault()
+    event.stopPropagation()
+
+    const item = event.currentTarget.closest(".photo-item")
+    const id = item?.dataset.pendingId
+
+    if (!id) return
+
+    this.previewFiles = this.previewFiles.filter(
+      preview => preview.id !== id
+    )
+
+    this.renderModalPreviews()
+  }
+
   renderPendingPreviews() {
     if (!this.hasPreviewGridTarget) return
 
-    this.previewGridTarget.querySelectorAll(".photo-item--pending").forEach(item => item.remove())
+    this.renderPreviews(this.previewGridTarget, this.pendingFiles, "removePending")
+  }
 
-    this.pendingFiles.forEach(({ id, file }) => {
+  renderModalPreviews() {
+    if (!this.hasModalPreviewGridTarget) return
+
+    this.renderPreviews(this.modalPreviewGridTarget, this.previewFiles, "removePreview")
+
+    if (this.hasAddMoreTarget) {
+      this.modalPreviewGridTarget.appendChild(this.addMoreTarget)
+    }
+  }
+
+  renderPreviews(grid, files, removeAction) {
+    grid.querySelectorAll(".photo-item--pending").forEach(item => item.remove())
+
+    files.forEach(({ id, file }) => {
+      const item = document.createElement("div")
+
+      item.classList.add("photo-item", "photo-item--pending")
+      item.dataset.pendingId = id
+
+      const image = document.createElement("img")
+
+      image.classList.add("photo-preview")
+      image.alt = file.name
+
+      const removeButton = document.createElement("button")
+
+      removeButton.type = "button"
+      removeButton.classList.add("delete-photo")
+      removeButton.dataset.action = `click->photo#${removeAction}`
+
+      removeButton.setAttribute("aria-label", this.removeLabelValue)
+
+      const removeIcon = document.createElement("img")
+
+      removeIcon.src = this.removeIconValue
+      removeIcon.alt = ""
+      removeIcon.classList.add("delete-photo-icon")
+
+      removeButton.appendChild(removeIcon)
+
+      item.appendChild(image)
+      item.appendChild(removeButton)
+
+      grid.appendChild(item)
+
       const reader = new FileReader()
 
       reader.addEventListener("load", () => {
-        const stillExists = this.pendingFiles.some(pending => pending.id === id)
-
-        if (!stillExists) return
-
-        const item = document.createElement("div")
-
-        item.classList.add("photo-item", "photo-item--pending")
-
-        item.dataset.pendingId = id
-
-        const image = document.createElement("img")
+        if (!grid.contains(item)) return
 
         image.src = reader.result
-        image.classList.add("photo-preview")
-        image.alt = file.name
-
-        const removeButton = document.createElement("button")
-
-        removeButton.type = "button"
-        removeButton.classList.add("delete-photo")
-        removeButton.dataset.action = "click->photo#removePending"
-        removeButton.setAttribute("aria-label", this.removeLabelValue)
-
-        const removeIcon = document.createElement("img")
-
-        removeIcon.src = this.removeIconValue
-        removeIcon.alt = ""
-        removeIcon.classList.add("delete-photo-icon")
-
-        removeButton.appendChild(removeIcon)
-
-        item.appendChild(image)
-        item.appendChild(removeButton)
-
-        this.previewGridTarget.appendChild(item)
       }, { once: true })
 
       reader.readAsDataURL(file)

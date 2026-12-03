@@ -10,6 +10,21 @@ RSpec.describe ServiceNote do
   let(:step_one) { instance_double(FormulaStep, oxidant_amount: 10, oxidant_total_price: 50) }
   let(:step_two) { instance_double(FormulaStep, oxidant_amount: 15, oxidant_total_price: 75) }
 
+  describe "default attributes" do
+    it "initializes care_products as an empty array" do
+      expect(described_class.new.care_products).to eq([])
+    end
+
+    it "initializes a separate care_products array for each record" do
+      first_note = described_class.new
+      second_note = described_class.new
+
+      first_note.care_products << { "qty" => 1 }
+
+      expect(second_note.care_products).to eq([])
+    end
+  end
+
   describe "associations" do
     it { is_expected.to belong_to(:user) }
     it { is_expected.to belong_to(:client) }

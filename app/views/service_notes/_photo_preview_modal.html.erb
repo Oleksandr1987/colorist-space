@@ -1,0 +1,55 @@
+<dialog class="photo-preview-modal" data-photo-target="previewModal" data-action="cancel->photo#cancelPreview" aria-labelledby="photo-preview-title">
+  <!-- HEADER -->
+  <div class="photo-preview-header">
+    <button type="button" class="photo-preview-close" aria-label="<%= t('common.cancel') %>" data-action="click->photo#cancelPreview">
+      <%= image_tag "close.png" %>
+    </button>
+
+    <span id="photo-preview-title" class="photo-preview-title">
+      <%= t("photos.preview") %>
+    </span>
+
+    <button type="button" class="appointment-save-button" data-action="click->photo#confirmPreview">
+      <%= t("common.save").upcase %>
+    </button>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="photo-preview-content">
+
+    <!-- PREVIEW GRID -->
+    <div class="photos-grid"
+         data-photo-target="modalPreviewGrid">
+
+      <!-- ADD MORE PHOTOS -->
+      <label class="photo-preview-add" data-photo-target="addMore">
+        <svg class="photo-preview-add-icon"
+             xmlns="http://www.w3.org/2000/svg"
+             viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="2"
+             stroke-linecap="round"
+             aria-hidden="true">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+
+        <span><%= t("photos.add_more") %></span>
+
+        <input type="file"
+               multiple
+               accept="image/*"
+               class="hidden-file-input"
+               data-photo-target="picker"
+               data-action="change->photo#preview">
+      </label>
+
+    </div>
+
+    <!-- HINT -->
+    <p class="photo-preview-hint">
+      <%= t("photos.preview_hint") %>
+    </p>
+
+  </div>
+</dialog>

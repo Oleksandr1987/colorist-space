@@ -14,6 +14,8 @@ export default class extends Controller {
     this.products = this.load()
     this.initialProducts = this.cloneProducts(this.products)
 
+    this.inputTarget.value = JSON.stringify(this.products)
+
     this.render()
   }
 

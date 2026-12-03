@@ -154,6 +154,9 @@ en:
     gallery: "FROM GALLERY"
     camera: "TAKE PHOTO"
     remove: "Remove photo"
+    preview: "Photo preview"
+    add_more: "Add more photos"
+    preview_hint: "Photos will be saved together with the service note"
 
   date:
     formats:

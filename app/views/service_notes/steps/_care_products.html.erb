@@ -24,5 +24,5 @@
     </strong>
   </div>
 
-  <%= hidden_field_tag("service_note[care_products]", @service_note.care_products.to_json, data: { care_products_target: "input"}) %>
+  <%= hidden_field_tag("service_note[care_products]", (@service_note.care_products || []).to_json, data: { care_products_target: "input" }) %>
 </div>
