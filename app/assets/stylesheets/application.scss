@@ -57,7 +57,13 @@ body {
 }
 
 :root {
-  --bottom-nav-height: 60px;
+  --bottom-nav-base-height: 60px;
+  --bottom-nav-bottom-padding: 0px;
+
+  --bottom-nav-height: calc(
+    var(--bottom-nav-base-height) +
+    var(--bottom-nav-bottom-padding)
+  );
 }
 
 /* ==== Bottom Navigation Bar ==== */
@@ -67,6 +73,8 @@ body {
   left: 0;
   right: 0;
   height: var(--bottom-nav-height);
+  padding-bottom: var(--bottom-nav-bottom-padding);
+  box-sizing: border-box;
   background: #fff;
   display: flex;
   justify-content: space-around;
@@ -77,6 +85,7 @@ body {
 }
 
 .nav-item .icon img {
+  display: block;
   width: 34px;
   height: 34px;
   object-fit: contain;
@@ -88,21 +97,28 @@ body {
 }
 
 .nav-item {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 0;
   text-align: center;
   color: #666;
   font-size: 12px;
   text-decoration: none;
-  flex-grow: 1;
-  padding-top: 4px;
 }
 
 .nav-item .icon {
-  display: block;
-  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .nav-item .label {
   font-size: 11px;
+  line-height: 1.2;
 }
 
 .nav-item.active {
@@ -218,6 +234,13 @@ body {
 
 /* ==== Flash Mobile ==== */
 @media (max-width: 768px) {
+  :root {
+    --bottom-nav-bottom-padding: max(
+      10px,
+      env(safe-area-inset-bottom, 0px)
+    );
+  }
+
   .flash-container {
     top: calc(12px + env(safe-area-inset-top, 0px));
     width: calc(100% - 24px);
