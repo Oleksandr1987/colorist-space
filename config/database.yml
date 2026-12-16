@@ -18,7 +18,7 @@ test:
 
 production_defaults: &production_defaults
   <<: *default
-  ssl_mode: verify_identity
+  ssl_mode: <%= ENV.fetch("MYSQL_SSL_MODE", "required").to_json %>
   <% if ENV["MYSQL_SSL_CA"].present? %>
   sslca: <%= ENV["MYSQL_SSL_CA"].to_json %>
   <% end %>
