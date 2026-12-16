@@ -1,0 +1,83 @@
+name: colorist-production-test
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: "no"
+
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Required}
+      MYSQL_DATABASE: colorist_production
+      MYSQL_USER: colorist
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Required}
+
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysql -h 127.0.0.1 -u root -p"$$MYSQL_ROOT_PASSWORD" -e "SELECT 1"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  app:
+    image: colorist-space:production-test
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    restart: "no"
+
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+    ports:
+      - "127.0.0.1:8080:80"
+
+    environment:
+      RAILS_ENV: production
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?Required}
+
+      APP_HOST: localhost
+      RAILS_LOG_LEVEL: info
+
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USERNAME: colorist
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Required}
+
+      MYSQL_DATABASE: colorist_production
+      MYSQL_CACHE_DATABASE: colorist_production_cache
+      MYSQL_QUEUE_DATABASE: colorist_production_queue
+      MYSQL_CABLE_DATABASE: colorist_production_cable
+
+      MYSQL_SSL_MODE: required
+      DB_POOL: 5
+
+      WEB_CONCURRENCY: 1
+      RAILS_MAX_THREADS: 3
+
+      SOLID_QUEUE_IN_PUMA: "true"
+      JOB_CONCURRENCY: 1
+      JOB_THREADS: 3
+
+      CACHE_MAX_SIZE_MB: 256
+      CACHE_MAX_AGE_DAYS: 30
+
+      CABLE_POLLING_INTERVAL: 0.5
+      CABLE_MESSAGE_RETENTION_HOURS: 24
+
+      ACTIVE_STORAGE_SERVICE: local
+
+    volumes:
+      - app_storage:/rails/storage
+
+volumes:
+  mysql_data:
+  app_storage:
