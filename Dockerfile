@@ -4,7 +4,7 @@
 # Production Docker image for Colorist Space.
 # Make sure RUBY_VERSION matches .ruby-version.
 
-ARG RUBY_VERSION=3.3.7
+ARG RUBY_VERSION=3.3.14
 FROM docker.io/library/ruby:${RUBY_VERSION}-slim AS base
 
 WORKDIR /rails

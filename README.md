@@ -2,7 +2,7 @@
 
 ## RUBY VERSION
 
-Ruby 3.3.7
+Ruby 3.3.14
 Rails 8.1.2
 
 
