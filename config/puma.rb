@@ -29,7 +29,7 @@ threads threads_count, threads_count
 
 # Enable cluster mode when multiple workers are configured.
 workers_count = Integer(ENV.fetch("WEB_CONCURRENCY", 1))
-workers workers_count if workers_count > 1
+workers(workers_count > 1 ? workers_count : 0)
 
 # Specifies the `port` that Puma will listen on to receive requests; default is 3000.
 port ENV.fetch("PORT", 3000)
