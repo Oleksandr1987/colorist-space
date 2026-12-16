@@ -22,12 +22,14 @@
 
 # Ignore pidfiles, but keep the directory.
 /tmp/pids/*
+!/tmp/pids/
 !/tmp/pids/.keep
 
 # Ignore storage (uploaded files in development and any SQLite databases).
 /storage/*
 !/storage/.keep
 /tmp/storage/*
+!/tmp/storage/
 !/tmp/storage/.keep
 
 # Ignore assets.
@@ -43,9 +45,21 @@
 /config/deploy*.yml
 /.kamal
 
-# Ignore development files
+# Ignore development files.
 /.devcontainer
 
-# Ignore Docker-related files
+# Ignore Docker-related files.
 /.dockerignore
 /Dockerfile*
+
+# Ignore tests and coverage.
+/spec/
+/test/
+/coverage/
+
+# Ignore IDE and debugger files.
+/.idea/
+/.byebug_history
+
+# Ignore macOS metadata.
+**/.DS_Store

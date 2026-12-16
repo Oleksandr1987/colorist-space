@@ -9,6 +9,7 @@
 
 # Ignore all environment files.
 /.env*
+!/.env.example
 
 # Ignore all logfiles and tempfiles.
 /log/*
@@ -30,8 +31,9 @@
 
 /public/assets
 
-# Ignore master key for decrypting credentials and more.
+# Ignore Rails credentials encryption keys.
 /config/master.key
+/config/credentials/*.key
 
 **/.DS_Store
 /app/assets/builds/*
@@ -45,3 +47,7 @@
 
 # IDE
 .idea/
+
+# Ignore local Kamal secrets.
+/.kamal/secrets.local
+/.kamal/secrets.*.local
