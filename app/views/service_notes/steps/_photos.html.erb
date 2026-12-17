@@ -12,6 +12,8 @@
 
 <div class="service-note-photos"
      data-controller="photo"
+     data-action="turbo:before-cache@document->photo#resetUploadPreviews"
+     data-photo-preview-unavailable-value="<%= t("photos.preview_unavailable") %>"
      data-photo-remove-icon-value="<%= asset_path("remove.png") %>"
      data-photo-remove-label-value="<%= t("photos.remove") %>"
      data-photo-max-photos-value="<%= max_photos %>"

@@ -160,6 +160,7 @@ en:
     preview: "Photo preview"
     add_more: "Add more photos"
     preview_hint: "Photos will be saved together with the service note"
+    preview_unavailable: "Preview unavailable. The file will be checked when you save."
     count_label: "Photos"
     limit_reached: "Photo limit reached. Remove a photo to add another."
     validation:

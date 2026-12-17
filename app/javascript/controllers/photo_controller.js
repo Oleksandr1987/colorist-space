@@ -31,7 +31,8 @@ export default class extends Controller {
     maxPhotos: Number,
     maxFileSize: Number,
     allowedContentTypes: Array,
-    validationMessages: Object
+    validationMessages: Object,
+    previewUnavailable: String
   }
 
   connect() {
@@ -74,6 +75,7 @@ export default class extends Controller {
   disconnect() {
     this.form?.removeEventListener("turbo:submit-start", this.handleSubmitStart)
     this.form?.removeEventListener("turbo:submit-end", this.handleSubmitEnd)
+    this.resetUploadPreviews()
   }
 
   /* FULLSCREEN MODE (clients/show) */
@@ -296,6 +298,7 @@ export default class extends Controller {
   cancelPreview(event) {
     event?.preventDefault()
 
+    this.previewFiles.forEach(entry => this.releasePreview(entry))
     this.previewFiles = []
 
     this.clearValidationError()
@@ -316,9 +319,7 @@ export default class extends Controller {
 
     if (!id) return
 
-    this.previewFiles = this.previewFiles.filter(
-      preview => preview.id !== id
-    )
+    this.previewFiles = this.removeSelectedFile(this.previewFiles, id)
 
     this.clearValidationError()
     this.renderModalPreviews()
@@ -344,16 +345,12 @@ export default class extends Controller {
   renderPreviews(grid, files, removeAction) {
     grid.querySelectorAll(".photo-item--pending").forEach(item => item.remove())
 
-    files.forEach(({ id, file }) => {
+    files.forEach(entry => {
+      const { id } = entry
       const item = document.createElement("div")
 
       item.classList.add("photo-item", "photo-item--pending")
       item.dataset.pendingId = id
-
-      const image = document.createElement("img")
-
-      image.classList.add("photo-preview")
-      image.alt = file.name
 
       const removeButton = document.createElement("button")
 
@@ -371,21 +368,72 @@ export default class extends Controller {
 
       removeButton.appendChild(removeIcon)
 
-      item.appendChild(image)
+      item.appendChild(this.buildPreview(entry, grid, item))
       item.appendChild(removeButton)
 
       grid.appendChild(item)
-
-      const reader = new FileReader()
-
-      reader.addEventListener("load", () => {
-        if (!grid.contains(item)) return
-
-        image.src = reader.result
-      }, { once: true })
-
-      reader.readAsDataURL(file)
     })
+  }
+
+  buildPreview(entry, grid, item) {
+    if (entry.previewUnavailable) return this.previewPlaceholder(entry.file)
+
+    if (!entry.previewUrl) {
+      try {
+        entry.previewUrl = URL.createObjectURL(entry.file)
+      } catch {
+        entry.previewUnavailable = true
+        return this.previewPlaceholder(entry.file)
+      }
+    }
+
+    const image = document.createElement("img")
+    const url = entry.previewUrl
+
+    image.classList.add("photo-preview")
+    image.alt = entry.file.name
+    image.decoding = "async"
+
+    image.addEventListener("error", () => {
+      if (!item.isConnected || !grid.contains(item) || entry.previewUrl !== url) return
+
+      entry.previewUnavailable = true
+      image.replaceWith(this.previewPlaceholder(entry.file))
+      this.releasePreview(entry)
+    }, { once: true })
+
+    image.src = url
+
+    return image
+  }
+
+  previewPlaceholder(file) {
+    const placeholder = document.createElement("div")
+    const filename = document.createElement("span")
+    const message = document.createElement("span")
+
+    placeholder.classList.add("photo-preview-unavailable")
+    filename.classList.add("photo-preview-filename")
+    filename.textContent = file.name
+    message.textContent = this.previewUnavailableValue
+
+    placeholder.append(filename, message)
+
+    return placeholder
+  }
+
+  releasePreview(entry) {
+    if (!entry.previewUrl) return
+
+    URL.revokeObjectURL(entry.previewUrl)
+    delete entry.previewUrl
+  }
+
+  removeSelectedFile(files, id) {
+    const entry = files.find(file => file.id === id)
+    if (entry) this.releasePreview(entry)
+
+    return files.filter(file => file.id !== id)
   }
 
   removePending(event) {
@@ -399,7 +447,7 @@ export default class extends Controller {
 
     if (!id) return
 
-    this.pendingFiles = this.pendingFiles.filter(pending => pending.id !== id)
+    this.pendingFiles = this.removeSelectedFile(this.pendingFiles, id)
 
     this.clearValidationError()
     this.syncInput()
@@ -422,11 +470,26 @@ export default class extends Controller {
       return
     }
 
-    this.clearValidationError()
+    this.resetUploadPreviews()
+  }
 
+  resetUploadPreviews() {
+    if (!this.pendingFiles || !this.previewFiles) return
+
+    if (this.hasPreviewGridTarget) {
+      this.previewGridTarget.querySelectorAll(".photo-item--pending").forEach(item => item.remove())
+    }
+
+    if (this.hasModalPreviewGridTarget) {
+      this.modalPreviewGridTarget.querySelectorAll(".photo-item--pending").forEach(item => item.remove())
+    }
+
+    this.pendingFiles.forEach(entry => this.releasePreview(entry))
+    this.previewFiles.forEach(entry => this.releasePreview(entry))
     this.pendingFiles = []
     this.previewFiles = []
-    this.renderModalPreviews()
+    this.submitting = false
+    this.clearValidationError()
 
     if (this.hasPreviewModalTarget && this.previewModalTarget.open) {
       this.previewModalTarget.close()
@@ -439,10 +502,6 @@ export default class extends Controller {
     this.pickerTargets.forEach(picker => {
       picker.value = ""
     })
-
-    if (this.hasPreviewGridTarget) {
-      this.previewGridTarget.querySelectorAll(".photo-item--pending").forEach(item => item.remove())
-    }
 
     this.updatePhotoState()
   }

@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises"
+import { resolveObjectURL } from "node:buffer"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
@@ -23,6 +24,7 @@ function controller(saved = 0) {
     maxPhotosValue: 10,
     maxFileSizeValue: 25 * 1024 * 1024,
     allowedContentTypesValue: ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"],
+    previewUnavailableValue: "Preview unavailable",
     validationMessagesValue: {
       tooMany: "Remaining: %{count}",
       emptyFile: "Empty: %{filename}",
@@ -172,4 +174,237 @@ test("submit locks selection, retains pending on failure, and recounts replaced 
   instance.previewGridTarget.querySelectorAll = selector => selector === "[data-photo-id]" ? Array(4).fill({}) : []
   instance.previewGridTargetConnected()
   assert.equal(instance.counterTargets[0].textContent, "4/10")
+})
+
+
+// Minimal DOM substitute for preview rendering; object URLs and Files are real
+// Node APIs, while the browser image decoding error is simulated explicitly.
+class Element extends EventTarget {
+  constructor(tag) {
+    super()
+    this.tagName = tag
+    this.children = []
+    this.dataset = {}
+    this.classes = new Set()
+    this.classList = { add: (...names) => names.forEach(name => this.classes.add(name)) }
+  }
+
+  get isConnected() {
+    return this.parent ? this.parent.isConnected : Boolean(this.root)
+  }
+
+  appendChild(child) {
+    child.remove()
+    child.parent = this
+    this.children.push(child)
+    return child
+  }
+
+  append(...children) {
+    children.forEach(child => this.appendChild(child))
+  }
+
+  remove() {
+    if (!this.parent) return
+    this.parent.children = this.parent.children.filter(child => child !== this)
+    this.parent = null
+  }
+
+  replaceWith(replacement) {
+    const parent = this.parent
+    const index = parent.children.indexOf(this)
+    parent.children[index] = replacement
+    replacement.parent = parent
+    this.parent = null
+  }
+
+  contains(element) {
+    return this === element || this.children.some(child => child.contains(element))
+  }
+
+  querySelectorAll(selector) {
+    const matches = child => selector === "[data-photo-id]"
+      ? child.dataset.photoId !== undefined
+      : child.classes.has(selector.slice(1))
+    return this.children.flatMap(child => [
+      ...(matches(child) ? [child] : []),
+      ...child.querySelectorAll(selector)
+    ])
+  }
+
+  setAttribute() {}
+}
+
+function renderingController(t) {
+  const instance = controller()
+  const oldDocument = globalThis.document
+  const oldWindow = globalThis.window
+
+  globalThis.document = { createElement: tag => new Element(tag) }
+  globalThis.window = { dispatchEvent() {} }
+
+  Object.assign(instance, {
+    previewGridTarget: new Element("div"),
+    modalPreviewGridTarget: new Element("div"),
+    hasModalPreviewGridTarget: true,
+    removeLabelValue: "Remove",
+    removeIconValue: "remove.png"
+  })
+  instance.previewGridTarget.root = true
+  instance.modalPreviewGridTarget.root = true
+
+  delete instance.renderPendingPreviews
+  delete instance.renderModalPreviews
+
+  t.after(() => {
+    instance.resetUploadPreviews()
+    globalThis.document = oldDocument
+    globalThis.window = oldWindow
+  })
+
+  return instance
+}
+
+const photoFile = (name = "photo.jpg", type = "image/jpeg") =>
+  new File(["photo bytes"], name, { type })
+
+test("uses one real object URL per file through repeated rendering and confirmation", t => {
+  const instance = renderingController(t)
+  const file = photoFile()
+  select(instance, [file])
+  const entry = instance.previewFiles[0]
+  const url = entry.previewUrl
+
+  assert.ok(url.startsWith("blob:"))
+  assert.equal(resolveObjectURL(url).size, file.size)
+  assert.equal(instance.modalPreviewGridTarget.children[0].children[0].src, url)
+
+  instance.renderModalPreviews()
+  assert.equal(entry.previewUrl, url)
+  instance.confirmPreview()
+
+  assert.equal(instance.pendingFiles[0], entry)
+  assert.equal(instance.previewGridTarget.children[0].children[0].src, url)
+  assert.equal(instance.inputTarget.files[0], file)
+  assert.ok(resolveObjectURL(url))
+  instance.removePending(removeEvent(entry.id))
+  assert.equal(resolveObjectURL(url), undefined)
+  assert.equal(entry.previewUrl, undefined)
+})
+
+test("unsupported preview displays literal filename and remains uploadable without regenerating URL", t => {
+  const instance = renderingController(t)
+  const file = photoFile("<unsafe>.HEIC", "image/heic")
+  select(instance, [file])
+  const entry = instance.previewFiles[0]
+  const url = entry.previewUrl
+
+  // Simulate a browser that cannot decode this file. No claim of real HEIC decoding.
+  instance.modalPreviewGridTarget.children[0].children[0].dispatchEvent(new Event("error"))
+  const placeholder = instance.modalPreviewGridTarget.children[0].children[0]
+
+  assert.ok(placeholder.classes.has("photo-preview-unavailable"))
+  assert.equal(placeholder.children[0].textContent, "<unsafe>.HEIC")
+  assert.equal(placeholder.children[1].textContent, "Preview unavailable")
+  assert.equal(resolveObjectURL(url), undefined)
+  assert.equal(entry.previewUnavailable, true)
+
+  instance.confirmPreview()
+  assert.equal(entry.previewUrl, undefined)
+  assert.equal(instance.inputTarget.files[0], file)
+  assert.ok(instance.previewGridTarget.children[0].children[0].classes.has("photo-preview-unavailable"))
+  assert.equal(instance.counterTargets[0].textContent, "1/10")
+})
+
+test("late image error after re-render does not revoke the still-active URL", t => {
+  const instance = renderingController(t)
+  select(instance, [photoFile()])
+  const entry = instance.previewFiles[0]
+  const url = entry.previewUrl
+  const staleImage = instance.modalPreviewGridTarget.children[0].children[0]
+
+  instance.renderModalPreviews()
+  staleImage.dispatchEvent(new Event("error"))
+
+  assert.equal(entry.previewUrl, url)
+  assert.ok(resolveObjectURL(url))
+  assert.equal(entry.previewUnavailable, undefined)
+})
+
+test("removal and cancellation free only the selected previews", t => {
+  const instance = renderingController(t)
+  select(instance, [photoFile("pending.jpg")])
+  const pending = instance.previewFiles[0].previewUrl
+  instance.confirmPreview()
+
+  select(instance, [photoFile("first.jpg"), photoFile("second.jpg")])
+  const [first, second] = instance.previewFiles
+  const firstUrl = first.previewUrl
+  const secondUrl = second.previewUrl
+  instance.removePreview(removeEvent(first.id))
+  assert.equal(resolveObjectURL(firstUrl), undefined)
+  assert.ok(resolveObjectURL(secondUrl))
+  assert.ok(resolveObjectURL(pending))
+
+  instance.cancelPreview()
+  assert.equal(resolveObjectURL(secondUrl), undefined)
+  assert.ok(resolveObjectURL(pending))
+  assert.equal(instance.pendingFiles.length, 1)
+})
+
+test("failed submit keeps URLs and successful submit releases all temporary URLs", t => {
+  const instance = renderingController(t)
+  select(instance, [photoFile("pending.jpg")])
+  const pendingUrl = instance.previewFiles[0].previewUrl
+  instance.confirmPreview()
+  select(instance, [photoFile("preview.jpg")])
+  const previewUrl = instance.previewFiles[0].previewUrl
+
+  instance.handleSubmitStart()
+  instance.handleSubmitEnd({ detail: { success: false } })
+  assert.ok(resolveObjectURL(pendingUrl))
+  assert.ok(resolveObjectURL(previewUrl))
+
+  instance.handleSubmitStart()
+  instance.handleSubmitEnd({ detail: { success: true } })
+  assert.equal(resolveObjectURL(pendingUrl), undefined)
+  assert.equal(resolveObjectURL(previewUrl), undefined)
+  assert.equal(instance.previewGridTarget.children.length, 0)
+  assert.equal(instance.modalPreviewGridTarget.children.length, 0)
+  assert.equal(instance.previewModalTarget.open, false)
+  assert.equal(instance.inputTarget.value, "")
+})
+
+test("reset before Turbo cache and disconnect clear URLs, tiles and modal state", t => {
+  const instance = renderingController(t)
+  select(instance, [photoFile()])
+  const cachedUrl = instance.previewFiles[0].previewUrl
+  const savedItem = new Element("div")
+  savedItem.dataset.photoId = "1"
+  instance.previewGridTarget.appendChild(savedItem)
+
+  instance.resetUploadPreviews()
+  assert.ok(instance.previewGridTarget.contains(savedItem))
+  assert.equal(resolveObjectURL(cachedUrl), undefined)
+  assert.equal(instance.modalPreviewGridTarget.children.length, 0)
+  assert.equal(instance.previewModalTarget.open, false)
+
+  select(instance, [photoFile()])
+  const disconnectedUrl = instance.previewFiles[0].previewUrl
+  instance.disconnect()
+  assert.equal(resolveObjectURL(disconnectedUrl), undefined)
+  assert.equal(instance.previewFiles.length, 0)
+  assert.equal(instance.counterTargets[0].textContent, "1/10")
+  assert.doesNotThrow(() => instance.resetUploadPreviews())
+})
+
+test("object URL creation failure still renders a removable placeholder", t => {
+  const instance = renderingController(t)
+  // A plain fake file is not a Blob and Node's createObjectURL throws.
+  select(instance, [jpeg()])
+  const entry = instance.previewFiles[0]
+  assert.equal(entry.previewUnavailable, true)
+  assert.ok(instance.modalPreviewGridTarget.children[0].children[0].classes.has("photo-preview-unavailable"))
+  instance.removePreview(removeEvent(entry.id))
+  assert.equal(instance.previewFiles.length, 0)
 })
