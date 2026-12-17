@@ -7,6 +7,7 @@
         main: @service_note.main_photo_id == photo.id
       }
     }.to_json %>"
+     data-photo-main-photo-failed-value="<%= t("photos.main_photo_failed") %>"
      data-photo-main-photo-url-value="<%= main_photo_client_service_note_path(@client, @service_note) %>"
      data-photo-index-value="0"
      class="note-viewer">

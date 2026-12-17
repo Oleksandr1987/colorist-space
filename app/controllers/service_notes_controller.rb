@@ -48,7 +48,7 @@ class ServiceNotesController < ApplicationController
       redirect_to edit_client_service_note_path(@client, @service_note, step: params[:step]), status: :see_other
     else
       @appointment = @service_note.appointment
-      @selected_service_ids = service_ids || []
+      @selected_service_ids = @service_note.service_ids
 
       render :new, formats: [ :html ], status: :unprocessable_content
     end
@@ -77,7 +77,7 @@ class ServiceNotesController < ApplicationController
       end
     else
       @appointment = @service_note.appointment
-      @selected_service_ids ||= @service_note.service_ids
+      assign_update_attributes(persist_services: false) if @selected_service_ids.nil?
 
       render :edit, formats: [ :html ], status: :unprocessable_content
     end
@@ -98,7 +98,7 @@ class ServiceNotesController < ApplicationController
     photo = @service_note.photos.attachments.find_by(id: params[:photo_id])
 
     unless photo
-      return render json: { error: "Photo not found" }, status: :not_found
+      return render json: { error: t("photos.not_found") }, status: :not_found
     end
 
     @service_note.update!(main_photo_id: photo.id)
@@ -107,7 +107,11 @@ class ServiceNotesController < ApplicationController
   end
 
   def delete_photo
-    photo = @service_note.photos.attachments.find(params[:photo_id])
+    photo = @service_note.photos.attachments.find_by(id: params[:photo_id])
+
+    unless photo
+      return render json: { error: t("photos.not_found") }, status: :not_found
+    end
 
     if @service_note.main_photo_id == photo.id
       @service_note.update_column(:main_photo_id, nil)
@@ -211,7 +215,7 @@ class ServiceNotesController < ApplicationController
     []
   end
 
-  def assign_update_attributes
+  def assign_update_attributes(persist_services: true)
     @selected_service_ids =
       if params[:service_note].key?("service_ids")
         Array(params[:service_note][:service_ids]).compact_blank.uniq
@@ -221,10 +225,12 @@ class ServiceNotesController < ApplicationController
 
     care_products = params[:service_note].key?("care_products") ? parse_care_products : @service_note.care_products
 
-    attributes =
-      service_note_params
-        .except(:photos, :service_ids, :care_products)
-        .merge(service_ids: @selected_service_ids, care_products: care_products)
+    attributes = service_note_params.except(:photos, :service_ids, :care_products)
+
+    # Association IDs write join records for persisted notes; only assign them
+    # inside the existing transaction, never while preparing a failed form.
+    attributes[:service_ids] = @selected_service_ids if persist_services
+    attributes[:care_products] = care_products
 
     @service_note.assign_attributes(attributes)
   end
@@ -233,6 +239,8 @@ class ServiceNotesController < ApplicationController
     files = Array(service_note_params[:photos]).reject do |file|
       file.nil? || (file.is_a?(String) && file.blank?)
     end
+
+    @photos_need_reselection = files.any?
 
     return false unless @service_note.check_photo_capacity(files.size)
 
@@ -249,8 +257,8 @@ class ServiceNotesController < ApplicationController
         end
       end
     end
-  rescue Photos::Optimizer::Error
-    @service_note.errors.add(:photos, :invalid_upload)
+  rescue Photos::Optimizer::Error => error
+    Photos::UploadErrors.add(@service_note, error)
     false
   end
 

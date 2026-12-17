@@ -146,6 +146,9 @@ en:
             photos:
               too_many: "You can save a maximum of %{count} photos."
               invalid_upload: "Could not process the photos. Check the files and try again."
+              unsupported_format: "The photo format is not supported. Choose JPEG, PNG, WebP, HEIC or HEIF."
+              file_too_large: "The photo exceeds %{max_size} MiB."
+              image_too_large: "The photo resolution exceeds %{max_pixels} megapixels."
 
         client_phone:
           attributes:
@@ -161,6 +164,11 @@ en:
     add_more: "Add more photos"
     preview_hint: "Photos will be saved together with the service note"
     preview_unavailable: "Preview unavailable. The file will be checked when you save."
+    delete_confirm: "Delete this photo?"
+    delete_failed: "Could not delete the photo. Please try again."
+    main_photo_failed: "Could not change the main photo. Please try again."
+    not_found: "Photo not found"
+    reselect_after_error: "New photos were not saved. Select them again before saving."
     count_label: "Photos"
     limit_reached: "Photo limit reached. Remove a photo to add another."
     validation:

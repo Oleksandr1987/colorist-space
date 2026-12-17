@@ -408,3 +408,109 @@ test("object URL creation failure still renders a removable placeholder", t => {
   instance.removePreview(removeEvent(entry.id))
   assert.equal(instance.previewFiles.length, 0)
 })
+
+function withPhotoRequests(t, instance, fetchResponse) {
+  const original = {
+    document: globalThis.document,
+    fetch: globalThis.fetch,
+    alert: globalThis.alert,
+    confirm: globalThis.confirm
+  }
+  const alerts = []
+  const confirmations = []
+
+  Object.assign(instance, {
+    deleteConfirmValue: "Видалити фотографію?",
+    deleteFailedValue: "Не вдалося видалити фотографію.",
+    mainPhotoFailedValue: "Не вдалося змінити основну фотографію."
+  })
+
+  globalThis.document = { querySelector: () => ({ content: "csrf-token" }) }
+  globalThis.fetch = fetchResponse
+  globalThis.alert = message => alerts.push(message)
+  globalThis.confirm = message => {
+    confirmations.push(message)
+    return true
+  }
+
+  t.after(() => Object.assign(globalThis, original))
+  return { alerts, confirmations }
+}
+
+function savedPhotoEvent(item) {
+  return {
+    preventDefault() {},
+    stopPropagation() {},
+    currentTarget: { closest: () => item }
+  }
+}
+
+test("deletion uses localized confirmation and removes only after success", async t => {
+  const instance = controller(1)
+  let removed = false
+  const item = {
+    dataset: { deleteUrl: "/photos/1" },
+    remove() {
+      removed = true
+      instance.previewGridTarget.querySelectorAll = () => []
+    }
+  }
+  const { alerts, confirmations } = withPhotoRequests(t, instance, async (url, options) => {
+    assert.equal(url, "/photos/1")
+    assert.equal(options.method, "DELETE")
+    return { ok: true, redirected: false }
+  })
+
+  await instance.remove(savedPhotoEvent(item))
+  assert.deepEqual(confirmations, [instance.deleteConfirmValue])
+  assert.deepEqual(alerts, [])
+  assert.equal(removed, true)
+  assert.equal(instance.counterTargets[0].textContent, "0/10")
+})
+
+test("HTTP errors, redirects and network failures leave saved photo untouched", async t => {
+  const instance = controller(1)
+  const item = { dataset: { deleteUrl: "/photos/1" }, remove() { assert.fail("Photo removed") } }
+  const { alerts } = withPhotoRequests(t, instance, async () => ({ ok: false }))
+
+  await instance.remove(savedPhotoEvent(item))
+  globalThis.fetch = async () => ({ ok: true, redirected: true })
+  await instance.remove(savedPhotoEvent(item))
+  globalThis.fetch = async () => { throw new Error("offline") }
+  await instance.remove(savedPhotoEvent(item))
+
+  assert.deepEqual(alerts, Array(3).fill(instance.deleteFailedValue))
+  assert.equal(instance.counterTargets[0].textContent, "1/10")
+})
+
+test("canceling the localized deletion confirmation sends no request", async t => {
+  const instance = controller(1)
+  const { alerts } = withPhotoRequests(t, instance, async () => assert.fail("Request sent"))
+  globalThis.confirm = () => false
+  const item = { dataset: { deleteUrl: "/photos/1" }, remove() { assert.fail("Photo removed") } }
+
+  await instance.remove(savedPhotoEvent(item))
+  assert.deepEqual(alerts, [])
+})
+
+test("main-photo request reports localized failure without changing selection", async t => {
+  const instance = controller()
+  const photos = [{ id: 1, main: false }, { id: 2, main: true }]
+  Object.assign(instance, {
+    photosValue: photos,
+    indexValue: 0,
+    hasMainPhotoUrlValue: true,
+    mainPhotoUrlValue: "/main_photo"
+  })
+  const { alerts } = withPhotoRequests(t, instance, async () => ({ ok: false }))
+
+  await instance.setMainPhoto(savedPhotoEvent({}))
+  globalThis.fetch = async () => { throw new Error("offline") }
+  await instance.setMainPhoto(savedPhotoEvent({}))
+  globalThis.fetch = async () => ({ ok: true, json: async () => { throw new Error("invalid JSON") } })
+  await instance.setMainPhoto(savedPhotoEvent({}))
+
+  assert.deepEqual(alerts, Array(3).fill(instance.mainPhotoFailedValue))
+  assert.equal(instance.photosValue, photos)
+  assert.equal(instance.indexValue, 0)
+})

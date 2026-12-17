@@ -349,7 +349,24 @@ RSpec.describe "Clients" do
         end
 
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include(photo_error(:invalid_upload))
+        expect(response.body).to include(photo_error(:unsupported_format))
+      end
+
+      it "renders localized photo errors and retains the entered name on a Turbo request" do
+        optimizer = instance_double(Photos::Optimizer)
+        allow(Photos::Optimizer).to receive(:new).and_return(optimizer)
+        allow(optimizer).to receive(:call).and_raise(Photos::Optimizer::FileTooLarge, "internal error")
+
+        post clients_path(locale: :uk, format: :turbo_stream),
+          params: { client: new_client_params.merge(photos: [ file ]) }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.media_type).to eq("text/html")
+        expect(response.body).to include(I18n.t("activerecord.errors.models.client.attributes.photos.file_too_large",
+          locale: :uk, max_size: Photos::Optimizer::MAX_FILE_SIZE / 1.megabyte))
+        expect(response.body).to include(I18n.t("photos.reselect_after_error", locale: :uk))
+        expect(response.body).not_to include("internal error")
+        expect(Nokogiri::HTML(response.body).at_css("#c_f_1")["value"]).to eq(new_client_params[:first_name])
       end
 
       it "rejects too many photos without invoking the optimizer or saving the client" do
@@ -452,7 +469,7 @@ RSpec.describe "Clients" do
         end
 
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include(photo_error(:invalid_upload))
+        expect(response.body).to include(photo_error(:unsupported_format))
         expect(client.reload.first_name).to eq(original_name)
         expect(client.photos.count).to eq(1)
       end
@@ -505,7 +522,7 @@ RSpec.describe "Clients" do
         end
 
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include(photo_error(:invalid_upload))
+        expect(response.body).to include(photo_error(:unsupported_format))
         expect(client.reload).to be_archived
         expect(client.photos.count).to eq(1)
       end

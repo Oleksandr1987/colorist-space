@@ -13,3 +13,6 @@ en:
             photos:
               too_many: "— you can save a maximum of %{count} photos."
               invalid_upload: "— could not process the photos. Check the files and try again."
+              unsupported_format: "— the photo format is not supported. Choose JPEG, PNG, WebP, HEIC or HEIF."
+              file_too_large: "— the photo exceeds %{max_size} MiB."
+              image_too_large: "— the photo resolution exceeds %{max_pixels} megapixels."

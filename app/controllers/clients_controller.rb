@@ -136,6 +136,8 @@ class ClientsController < ApplicationController
       file.nil? || (file.is_a?(String) && file.blank?)
     end
 
+    @photos_need_reselection = files.any?
+
     unless client.check_photo_capacity(files.size)
       client.assign_attributes(attributes)
       return false
@@ -158,9 +160,9 @@ class ClientsController < ApplicationController
         save_client_attachments(client, attachables)
       end
     end
-  rescue Photos::Optimizer::Error
+  rescue Photos::Optimizer::Error => error
     client.assign_attributes(attributes)
-    client.errors.add(:photos, :invalid_upload)
+    Photos::UploadErrors.add(client, error)
     false
   end
 
@@ -175,11 +177,7 @@ class ClientsController < ApplicationController
   end
 
   def render_client_form(template)
-    if @client.errors[:photos].present?
-      flash.now[:alert] = @client.errors[:photos].to_sentence
-    end
-
-    render template, status: :unprocessable_content
+    render template, formats: [ :html ], status: :unprocessable_content
   end
 
   def client_params

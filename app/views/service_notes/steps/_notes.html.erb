@@ -150,6 +150,6 @@
       <%= t("appointments.form.notes") %>
     </h3>
 
-    <%= f.text_area :notes, value: @service_note.notes.presence || @appointment&.notes, class: "notes-textarea", rows: 5 %>
+    <%= f.text_area :notes, value: (@service_note.errors.any? ? @service_note.notes : @service_note.notes.presence || @appointment&.notes), class: "notes-textarea", rows: 5 %>
   </section>
 </div>

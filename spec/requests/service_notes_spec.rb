@@ -234,6 +234,16 @@ RSpec.describe "ServiceNotes" do
       [ { care_product_id: care_product.id, name: "Mask", price: 100, qty: quantity } ].to_json
     end
 
+    def submitted_photo_error_form_values(html)
+      [
+        html.at_css('textarea[name="service_note[notes]"]').text.strip,
+        html.at_css('textarea[name="service_note[formula_notes]"]').text.strip,
+        html.at_css('[data-service-selector-target="hiddenInput"]')["value"],
+        html.at_css('[data-wizard-initial-step-value]')["data-wizard-initial-step-value"],
+        JSON.parse(html.at_css('input[name="service_note[care_products]"]')["value"]).first["qty"]
+      ]
+    end
+
     context "when creating a service note" do
       it "optimizes PNG as JPEG and saves the note, charges and sales" do
         service = create(:service, user: user)
@@ -293,6 +303,7 @@ RSpec.describe "ServiceNotes" do
         end.not_to change(ActiveStorage::Blob, :count)
 
         expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(I18n.t("photos.reselect_after_error"))
         expect(appointment.reload.service_note).to be_nil
         expect(care_product.reload.stock_quantity).to eq(20)
       end
@@ -310,7 +321,7 @@ RSpec.describe "ServiceNotes" do
         end
 
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include(photo_error(:invalid_upload))
+        expect(response.body).to include(photo_error(:unsupported_format))
         expect(care_product.reload.stock_quantity).to eq(20)
         expect(care_product.sales).to be_empty
       end
@@ -472,6 +483,35 @@ RSpec.describe "ServiceNotes" do
         expect(service_note.reload.photos.count).to eq(1)
       end
 
+      it "preserves submitted form fields without persisting them on a photo error" do
+        original_ids = service_note.service_ids
+        original_notes = service_note.notes
+        new_service = create(:service, user: user)
+        optimizer = instance_double(Photos::Optimizer)
+        allow(Photos::Optimizer).to receive(:new).and_return(optimizer)
+        allow(optimizer).to receive(:call).and_raise(Photos::Optimizer::ImageTooLarge, "internal error")
+
+        patch client_service_note_path(client, service_note, locale: :uk, format: :turbo_stream),
+          params: { service_note: { notes: "Unsaved note", formula_notes: "Unsaved formula",
+            service_ids: [ new_service.id ], care_products: care_items(2), photos: photo_uploads(1) } }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.media_type).to eq("text/html")
+        expect(response.body).to include(
+          I18n.t("activerecord.errors.models.service_note.attributes.photos.image_too_large",
+            locale: :uk, max_pixels: Photos::Optimizer::MAX_PIXELS / 1_000_000),
+          I18n.t("photos.reselect_after_error", locale: :uk)
+        )
+        expect(response.body).not_to include("internal error")
+
+        html = Nokogiri::HTML(response.body)
+        expect(submitted_photo_error_form_values(html)).to eq([ "Unsaved note", "Unsaved formula", new_service.id.to_s, "photos", 2 ])
+
+        expect(service_note.reload).to have_attributes(notes: original_notes, service_ids: original_ids)
+        expect(service_note.photos).not_to be_attached
+        expect(service_note.care_product_sales).to be_empty
+      end
+
       it "returns an HTML validation response for an over-limit Turbo Stream request" do
         patch client_service_note_path(client, service_note, format: :turbo_stream),
           params: { service_note: { photos: photo_uploads(limit + 1) } }
@@ -535,7 +575,7 @@ RSpec.describe "ServiceNotes" do
       patch main_photo_client_service_note_path(client, service_note, photo_id: 999_999), as: :json
 
       expect(response).to have_http_status(:not_found)
-      expect(response.parsed_body).to eq("error" => "Photo not found")
+      expect(response.parsed_body).to eq("error" => I18n.t("photos.not_found"))
       expect(service_note.reload.main_photo_id).to be_nil
     end
   end
@@ -551,6 +591,13 @@ RSpec.describe "ServiceNotes" do
       expect(response).to have_http_status(:ok)
     end
 
+
+    it "returns a localized not found error for a missing photo" do
+      delete delete_photo_client_service_note_path(client, service_note, photo_id: 999_999, locale: :uk), as: :json
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.parsed_body).to eq("error" => I18n.t("photos.not_found", locale: :uk))
+    end
 
     it "clears main_photo_id when deleting the main photo" do
       service_note.photos.attach(io: StringIO.new("fake"), filename: "main.jpg", content_type: "image/jpeg")

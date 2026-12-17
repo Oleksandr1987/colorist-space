@@ -32,7 +32,10 @@ export default class extends Controller {
     maxFileSize: Number,
     allowedContentTypes: Array,
     validationMessages: Object,
-    previewUnavailable: String
+    previewUnavailable: String,
+    deleteConfirm: String,
+    deleteFailed: String,
+    mainPhotoFailed: String
   }
 
   connect() {
@@ -585,21 +588,32 @@ export default class extends Controller {
 
     if (!photo || !this.hasMainPhotoUrlValue) return
 
-    const response = await fetch(this.mainPhotoUrlValue, {
-      method: "PATCH",
-      headers: {
-        "X-CSRF-Token": document.querySelector(
-          'meta[name="csrf-token"]'
-        ).content,
-        "Content-Type": "application/json",
-        "Accept": "application/json"
-      },
-      body: JSON.stringify({photo_id: photo.id})
-    })
+    let data
 
-    if (!response.ok) return
+    try {
+      const response = await fetch(this.mainPhotoUrlValue, {
+        method: "PATCH",
+        headers: {
+          "X-CSRF-Token": document.querySelector(
+            'meta[name="csrf-token"]'
+          ).content,
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify({photo_id: photo.id})
+      })
 
-    const data = await response.json()
+      if (!response.ok || response.redirected) {
+        alert(this.mainPhotoFailedValue)
+        return
+      }
+
+      data = await response.json()
+    } catch {
+      alert(this.mainPhotoFailedValue)
+      return
+    }
+
     const photos = this.photosValue.map(item => ({...item, main: item.id === data.main_photo_id}))
 
     const mainPhoto = photos.find(item => item.main)
@@ -650,7 +664,7 @@ export default class extends Controller {
     clearTimeout(event.currentTarget.longPressTimer)
   }
 
-  remove(event) {
+  async remove(event) {
     event.preventDefault()
     event.stopPropagation()
 
@@ -659,23 +673,28 @@ export default class extends Controller {
     const photoItem = event.currentTarget.closest(".photo-item")
     const url = photoItem.dataset.deleteUrl
 
-    if (!confirm("Delete photo?")) return
+    if (!confirm(this.deleteConfirmValue)) return
 
-    fetch(url, {
-      method: "DELETE",
-      headers: {
-        "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').content,
-        "Accept": "application/json"
-      }
-    })
-      .then(response => {
-        if (response.ok) {
-          photoItem.remove()
-          this.clearValidationError()
-          this.updatePhotoState()
-        } else {
-          alert("Failed to delete photo")
+    try {
+      const response = await fetch(url, {
+        method: "DELETE",
+        headers: {
+          "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').content,
+          "Accept": "application/json"
         }
       })
+
+      if (!response.ok || response.redirected) {
+        alert(this.deleteFailedValue)
+        return
+      }
+    } catch {
+      alert(this.deleteFailedValue)
+      return
+    }
+
+    photoItem.remove()
+    this.clearValidationError()
+    this.updatePhotoState()
   }
 }
