@@ -2,4 +2,14 @@ en:
   service_notes:
     messages:
       deleted: "Service note deleted"
-
+  activerecord:
+    attributes:
+      service_note:
+        photos: "Photos"
+    errors:
+      models:
+        service_note:
+          attributes:
+            photos:
+              too_many: "— you can save a maximum of %{count} photos."
+              invalid_upload: "— could not process the photos. Check the files and try again."

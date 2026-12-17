@@ -2,3 +2,14 @@ uk:
   service_notes:
     messages:
       deleted: "Дані про запис видалено"
+  activerecord:
+    attributes:
+      service_note:
+        photos: "Фотографії"
+    errors:
+      models:
+        service_note:
+          attributes:
+            photos:
+              too_many: "— можна зберегти не більше %{count} фотографій."
+              invalid_upload: "— не вдалося обробити фотографії. Перевірте файли та спробуйте ще раз."

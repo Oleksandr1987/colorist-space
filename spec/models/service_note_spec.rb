@@ -399,6 +399,60 @@ RSpec.describe ServiceNote do
     end
   end
 
+  describe "photo count limit" do
+    let(:limit) { Photos::Limits::MAX_ATTACHMENTS }
+
+    def photo_uploads(count)
+      Array.new(count) { fixture_file_upload(Rails.root.join("spec/fixtures/files/test_image.jpg"), "image/jpeg") }
+    end
+
+    it "allows exactly the maximum on a new service note" do
+      record = build(:service_note, appointment: appointment, user: user, client: client)
+      record.photos = photo_uploads(limit)
+
+      expect(record).to be_valid
+    end
+
+    it "rejects more than the maximum on a new service note" do
+      record = build(:service_note, appointment: appointment, user: user, client: client)
+      record.photos = photo_uploads(limit + 1)
+
+      expect(record).not_to be_valid
+      expect(record.errors.details[:photos]).to include(error: :too_many, count: limit)
+    end
+
+    it "rejects adding a photo directly through Active Storage at the limit" do
+      note.photos.attach(photo_uploads(limit))
+
+      expect { note.photos.attach(photo_uploads(1)) }.not_to change(ActiveStorage::Attachment, :count)
+      expect(note.errors.details[:photos]).to include(error: :too_many, count: limit)
+      expect(note.reload.photos.count).to eq(limit)
+    end
+
+    context "when existing photos already exceed the limit" do
+      before do
+        original_limit = limit
+        stub_const("Photos::Limits::MAX_ATTACHMENTS", original_limit + 2)
+        note.photos.attach(photo_uploads(original_limit + 2))
+        stub_const("Photos::Limits::MAX_ATTACHMENTS", original_limit)
+      end
+
+      it "allows changing notes without removing photos" do
+        expect(note.update(notes: "Updated")).to be(true)
+        expect(note.reload.photos.count).to eq(limit + 2)
+      end
+
+      it "rejects further additions" do
+        expect(note.check_photo_capacity(1)).to be(false)
+        expect(note.errors.details[:photos]).to include(error: :too_many, count: limit)
+      end
+
+      it "allows deleting a photo while still above the limit" do
+        expect { note.photos.first.purge }.to change { note.reload.photos.count }.from(limit + 2).to(limit + 1)
+      end
+    end
+  end
+
   describe "#decorated_photos" do
     it "decorates all photos" do
       file = fixture_file_upload(Rails.root.join("spec/fixtures/files/test_image.jpg"), "image/jpg")
