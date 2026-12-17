@@ -11,7 +11,7 @@
               <% if service_note&.photos&.attached? %>
                 <% photos_count = service_note.photos.size %>
 
-                <%= image_tag thumb(service_note.display_photo), class: "style-photo" %>
+                <%= image_tag thumb(service_note.display_photo), class: "style-photo", loading: "lazy", decoding: "async" %>
 
                 <% if photos_count > 1 %>
                   <div class="style-photo-count">

@@ -3,7 +3,7 @@
      data-photo-photos-value="<%= @service_note.ordered_photos.map { |photo|
       {
         id: photo.id,
-        url: url_for(photo.variant(resize_to_limit: [1280, 1280], saver: { quality: 80 })),
+        url: url_for(optimized(photo)),
         main: @service_note.main_photo_id == photo.id
       }
     }.to_json %>"

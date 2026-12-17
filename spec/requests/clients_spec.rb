@@ -50,6 +50,23 @@ RSpec.describe "Clients" do
       expect(response).to have_http_status(:ok)
     end
 
+    it "uses the shared lazy thumbnail in the service history" do
+      appointment = create(:appointment, client: client, user: user)
+      note = create(:service_note, appointment: appointment, client: client, user: user)
+      note.photos.attach(file)
+
+      expect do
+        get client_path(client)
+      end.not_to change(ActiveStorage::VariantRecord, :count)
+
+      expect(response).to have_http_status(:ok)
+      image = Nokogiri::HTML(response.body).at_css("img.style-photo")
+      key = note.photos.first.variant(:thumb).variation.key
+
+      expect(URI::DEFAULT_PARSER.unescape(URI.parse(image["src"]).path)).to include(key)
+      expect(image["loading"]).to eq("lazy")
+    end
+
     it "shows archived client for historical records" do
       client.update!(archived_at: 1.day.ago)
 

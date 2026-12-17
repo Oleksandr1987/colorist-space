@@ -3,7 +3,9 @@ class Client < ApplicationRecord
 
   belongs_to :user
 
-  has_many_attached :photos
+  has_many_attached :photos do |attachable|
+    Photos::Variants.register(attachable)
+  end
   has_many :appointments, dependent: :destroy
   has_many :service_notes, dependent: :destroy
   has_many :client_phones, dependent: :destroy

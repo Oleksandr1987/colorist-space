@@ -55,6 +55,48 @@ RSpec.describe "ServiceNotes" do
     end
   end
 
+  describe "photo representations" do
+    let(:photo_file) { fixture_file_upload(Rails.root.join("spec/fixtures/files/test_image.jpg"), "image/jpeg") }
+
+    before do
+      service_note.photos.attach(photo_file)
+    end
+
+    it "renders a thumbnail URL without processing the gallery in the edit request" do
+      expect do
+        get edit_client_service_note_path(client, service_note)
+      end.not_to change(ActiveStorage::VariantRecord, :count)
+
+      expect(response).to have_http_status(:ok)
+      image = Nokogiri::HTML(response.body).at_css(".photos-grid img.photo-preview")
+      key = service_note.photos.first.variant(:thumb).variation.key
+
+      expect(URI::DEFAULT_PARSER.unescape(URI.parse(image["src"]).path)).to include(key)
+      expect(image["loading"]).to eq("lazy")
+
+      expect do
+        get URI.parse(image["src"]).path
+      end.to change(ActiveStorage::VariantRecord, :count).by(1)
+
+      expect(response).to have_http_status(:redirect)
+    end
+
+    it "uses the same optimized variant for the initial image and Stimulus viewer" do
+      expect do
+        get client_service_note_path(client, service_note)
+      end.not_to change(ActiveStorage::VariantRecord, :count)
+
+      expect(response).to have_http_status(:ok)
+      html = Nokogiri::HTML(response.body)
+      image = html.at_css("img.note-photo")
+      viewer = JSON.parse(html.at_css("[data-photo-photos-value]")["data-photo-photos-value"])
+      key = service_note.photos.first.variant(:optimized).variation.key
+
+      expect(URI::DEFAULT_PARSER.unescape(URI.parse(image["src"]).path)).to include(key)
+      expect(URI.parse(image["src"]).path).to eq(URI.parse(viewer.first.fetch("url")).path)
+    end
+  end
+
   describe "POST /service_notes" do
     it "creates a service note" do
       service = create(:service, user: user)
@@ -474,8 +516,10 @@ RSpec.describe "ServiceNotes" do
       end
 
       it "returns a Turbo Stream with the saved gallery" do
-        patch client_service_note_path(client, service_note, format: :turbo_stream),
-          params: { service_note: { photos: photo_uploads(1) } }
+        expect do
+          patch client_service_note_path(client, service_note, format: :turbo_stream),
+            params: { service_note: { photos: photo_uploads(1) } }
+        end.not_to change(ActiveStorage::VariantRecord, :count)
 
         expect(response).to have_http_status(:ok)
         expect(response.media_type).to eq(Mime[:turbo_stream].to_s)

@@ -13,7 +13,9 @@ class ServiceNote < ApplicationRecord
   has_many :care_product_stock_movements, dependent: :nullify
   has_many :care_product_sales, dependent: :nullify
 
-  has_many_attached :photos
+  has_many_attached :photos do |attachable|
+    Photos::Variants.register(attachable)
+  end
 
   accepts_nested_attributes_for :formula_steps, allow_destroy: true
   accepts_nested_attributes_for :haircut_steps, allow_destroy: true, reject_if: :reject_empty_haircut_step?
