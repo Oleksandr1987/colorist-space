@@ -1,13 +1,12 @@
-
 default: &default
   adapter: mysql2
   encoding: utf8mb4
   collation: utf8mb4_0900_as_ci
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS", 5) %>
-  host: <%= ENV.fetch("MYSQL_HOST", "127.0.0.1") %>
+  pool: <%= ENV.fetch("DB_POOL", ENV.fetch("RAILS_MAX_THREADS", 5)) %>
+  host: <%= ENV.fetch("MYSQL_HOST", "127.0.0.1").to_json %>
   port: <%= ENV.fetch("MYSQL_PORT", 3306) %>
-  username: <%= ENV.fetch("MYSQL_USERNAME", "colorist") %>
-  password: <%= ENV.fetch("MYSQL_PASSWORD", "") %>
+  username: <%= ENV.fetch("MYSQL_USERNAME", "colorist").to_json %>
+  password: <%= ENV.fetch("MYSQL_PASSWORD", "").to_json %>
 
 development:
   <<: *default
@@ -17,22 +16,29 @@ test:
   <<: *default
   database: colorist_test
 
+production_defaults: &production_defaults
+  <<: *default
+  ssl_mode: <%= ENV.fetch("MYSQL_SSL_MODE", "required").to_json %>
+  <% if ENV["MYSQL_SSL_CA"].present? %>
+  sslca: <%= ENV["MYSQL_SSL_CA"].to_json %>
+  <% end %>
+
 production:
   primary:
-    <<: *default
-    database: <%= ENV.fetch("MYSQL_DATABASE", "colorist_production") %>
+    <<: *production_defaults
+    database: <%= ENV.fetch("MYSQL_DATABASE", "colorist_production").to_json %>
 
   cache:
-    <<: *default
-    database: <%= ENV.fetch("MYSQL_CACHE_DATABASE", "colorist_production_cache") %>
+    <<: *production_defaults
+    database: <%= ENV.fetch("MYSQL_CACHE_DATABASE", "colorist_production_cache").to_json %>
     migrations_paths: db/cache_migrate
 
   queue:
-    <<: *default
-    database: <%= ENV.fetch("MYSQL_QUEUE_DATABASE", "colorist_production_queue") %>
+    <<: *production_defaults
+    database: <%= ENV.fetch("MYSQL_QUEUE_DATABASE", "colorist_production_queue").to_json %>
     migrations_paths: db/queue_migrate
 
   cable:
-    <<: *default
-    database: <%= ENV.fetch("MYSQL_CABLE_DATABASE", "colorist_production_cable") %>
+    <<: *production_defaults
+    database: <%= ENV.fetch("MYSQL_CABLE_DATABASE", "colorist_production_cable").to_json %>
     migrations_paths: db/cable_migrate

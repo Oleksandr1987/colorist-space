@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-require "faker"
-
 puts "🌱 Running seeds for #{Rails.env} environment..."
 
 unless Rails.env.development?
   puts "ℹ️ Demo seeds are available only in development"
   return
 end
+
+require "faker"
 
 %w[
   users

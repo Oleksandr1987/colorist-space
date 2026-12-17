@@ -5,9 +5,17 @@ on:
   push:
     branches: [ master ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +29,7 @@ jobs:
 
   security:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v4
@@ -34,10 +43,11 @@ jobs:
 
   test:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
 
     services:
       mysql:
-        image: mysql:9.2
+        image: mysql:8.4
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: colorist_test
@@ -62,10 +72,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install MySQL client libraries
+      - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y default-libmysqlclient-dev
+          sudo apt-get install -y \
+            default-libmysqlclient-dev \
+            libvips
 
       - uses: ruby/setup-ruby@v1
         with:
@@ -85,3 +97,187 @@ jobs:
           name: coverage-report
           path: coverage/
           if-no-files-found: ignore
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build production image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: colorist-space:ci
+          cache-from: type=gha,scope=colorist-space
+          cache-to: type=gha,mode=max,scope=colorist-space
+
+      - name: Verify runtime dependencies
+        run: |
+          docker run --rm \
+            --entrypoint bundle \
+            colorist-space:ci \
+            exec ruby -e '
+              require "mysql2"
+              require "vips"
+
+              puts "MySQL client: #{Mysql2::Client.info.inspect}"
+              puts "libvips: #{Vips.version_string}"
+            '
+
+      - name: Verify non-root user
+        run: |
+          USER_ID=$(docker run --rm \
+            --entrypoint id \
+            colorist-space:ci -u)
+
+          test "$USER_ID" = "1000"
+
+      - name: Create Docker network
+        run: docker network create colorist-ci
+
+      - name: Start MySQL
+        run: |
+          docker run -d \
+            --name colorist-mysql \
+            --network colorist-ci \
+            -e MYSQL_ROOT_PASSWORD=ci_root_password \
+            mysql:8.4
+
+      - name: Wait for MySQL
+        run: |
+          for attempt in $(seq 1 60); do
+            if docker exec colorist-mysql \
+              mysql -uroot -pci_root_password \
+              -e "SELECT 1" >/dev/null 2>&1; then
+              echo "MySQL is ready"
+              exit 0
+            fi
+
+            sleep 2
+          done
+
+          echo "MySQL failed to start"
+          exit 1
+
+      - name: Create production databases
+        run: |
+          docker exec -i colorist-mysql \
+            mysql -uroot -pci_root_password <<'SQL'
+          CREATE DATABASE colorist_production
+            CHARACTER SET utf8mb4
+            COLLATE utf8mb4_0900_as_ci;
+
+          CREATE DATABASE colorist_production_cache
+            CHARACTER SET utf8mb4
+            COLLATE utf8mb4_0900_as_ci;
+
+          CREATE DATABASE colorist_production_queue
+            CHARACTER SET utf8mb4
+            COLLATE utf8mb4_0900_as_ci;
+
+          CREATE DATABASE colorist_production_cable
+            CHARACTER SET utf8mb4
+            COLLATE utf8mb4_0900_as_ci;
+
+          CREATE USER 'colorist'@'%'
+            IDENTIFIED BY 'ci_password';
+
+          GRANT ALL PRIVILEGES ON
+            colorist_production.* TO 'colorist'@'%';
+
+          GRANT ALL PRIVILEGES ON
+            colorist_production_cache.* TO 'colorist'@'%';
+
+          GRANT ALL PRIVILEGES ON
+            colorist_production_queue.* TO 'colorist'@'%';
+
+          GRANT ALL PRIVILEGES ON
+            colorist_production_cable.* TO 'colorist'@'%';
+          SQL
+
+      - name: Start production container
+        run: |
+          docker run -d \
+            --name colorist-app \
+            --network colorist-ci \
+            -p 127.0.0.1:8080:80 \
+            -e RAILS_ENV=production \
+            -e SECRET_KEY_BASE="$(openssl rand -hex 64)" \
+            -e APP_HOST=colorist.space \
+            -e MYSQL_HOST=colorist-mysql \
+            -e MYSQL_PORT=3306 \
+            -e MYSQL_USERNAME=colorist \
+            -e MYSQL_PASSWORD=ci_password \
+            -e MYSQL_SSL_MODE=required \
+            -e DB_POOL=5 \
+            -e WEB_CONCURRENCY=1 \
+            -e RAILS_MAX_THREADS=3 \
+            -e SOLID_QUEUE_IN_PUMA=true \
+            -e ACTIVE_STORAGE_SERVICE=local \
+            colorist-space:ci
+
+      - name: Check application health
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error \
+              -H "Host: colorist.space" \
+              http://127.0.0.1:8080/up; then
+              echo "Application is healthy"
+              exit 0
+            fi
+
+            sleep 2
+          done
+
+          echo "Application failed to start"
+          exit 1
+
+      - name: Verify production databases
+        run: |
+          docker exec colorist-app bin/rails runner '
+            %w[primary cache queue cable].each do |name|
+              config = ActiveRecord::Base.configurations.configs_for(
+                env_name: "production",
+                name: name
+              )
+
+              connection_class = Class.new(ActiveRecord::Base)
+              connection_class.define_singleton_method(:name) do
+                "CiDatabase#{name.capitalize}"
+              end
+
+              connection_class.abstract_class = true
+              connection_class.establish_connection(
+                config.configuration_hash
+              )
+
+              connection_class.with_connection do |connection|
+                tables = connection.tables
+
+                abort "#{name}: no tables found" if tables.empty?
+
+                puts "#{name}: #{tables.size} tables"
+              end
+
+              connection_class.remove_connection
+            end
+          '
+
+      - name: Show container logs
+        if: failure()
+        run: |
+          docker logs colorist-app 2>&1 || true
+          docker logs colorist-mysql 2>&1 || true
+
+      - name: Clean up containers
+        if: always()
+        run: |
+          docker rm -f colorist-app colorist-mysql || true
+          docker network rm colorist-ci || true

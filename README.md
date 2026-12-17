@@ -2,7 +2,7 @@
 
 ## RUBY VERSION
 
-Ruby 3.3.7
+Ruby 3.3.14
 Rails 8.1.2
 
 
@@ -176,6 +176,19 @@ bundle exec rspec spec/path_to/file_spec.rb
 Before deployment:
 
 RAILS_ENV=production rails assets:precompile
+
+### Production database TLS
+All production database connections (primary, cache,
+queue, and cable) require TLS by default.
+
+- `MYSQL_SSL_MODE=required` — encrypted connections.
+- `MYSQL_SSL_MODE=verify_identity` — encrypted connections
+  with server certificate and hostname verification.
+- `MYSQL_SSL_CA` — optional path to a trusted CA certificate.
+
+Local production testing uses `required`.
+External managed MySQL deployments should use
+`verify_identity` with the appropriate trusted CA.
 
 
 ## DO NOT
