@@ -134,6 +134,62 @@ RSpec.describe Client do
     end
   end
 
+  describe "photo count limit" do
+    let(:limit) { Photos::Limits::MAX_ATTACHMENTS }
+
+    def photo_uploads(count)
+      Array.new(count) { fixture_file_upload(Rails.root.join("spec/fixtures/files/test_image.jpg"), "image/jpeg") }
+    end
+
+    it "allows exactly the maximum number on a new client" do
+      record = build(:client, user: user)
+      record.photos = photo_uploads(limit)
+
+      expect(record).to be_valid
+    end
+
+    it "rejects more than the maximum on a new client" do
+      record = build(:client, user: user)
+      record.photos = photo_uploads(limit + 1)
+
+      expect(record).not_to be_valid
+      expect(record.errors.details[:photos]).to include(error: :too_many, count: limit)
+    end
+
+    it "rejects adding a photo directly through Active Storage at the limit" do
+      client.photos.attach(photo_uploads(limit))
+
+      expect { client.photos.attach(file) }.not_to change(ActiveStorage::Attachment, :count)
+      expect(client.errors.details[:photos]).to include(error: :too_many, count: limit)
+      expect(client.reload.photos.count).to eq(limit)
+    end
+
+    context "when existing photos already exceed the limit" do
+      before do
+        original_limit = limit
+        stub_const("Photos::Limits::MAX_ATTACHMENTS", original_limit + 2)
+        client.photos.attach(photo_uploads(original_limit + 2))
+        stub_const("Photos::Limits::MAX_ATTACHMENTS", original_limit)
+      end
+
+      it "allows editing other attributes without changing the photos" do
+        expect(client.update(first_name: "Updated")).to be(true)
+        expect(client.reload.photos.count).to eq(limit + 2)
+      end
+
+      it "rejects adding another photo" do
+        expect(client.check_photo_capacity(1)).to be(false)
+        expect(client.errors.details[:photos]).to include(error: :too_many, count: limit)
+      end
+
+      it "allows removing an existing photo while still above the limit" do
+        photo_id = client.photos.first.id
+
+        expect { client.delete_photo(photo_id) }.to change { client.reload.photos.count }.from(limit + 2).to(limit + 1)
+      end
+    end
+  end
+
   describe "#delete_photo" do
     before do
       client.photos.attach(file)

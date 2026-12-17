@@ -1,4 +1,6 @@
 require "rails_helper"
+require "vips"
+require "tempfile"
 
 RSpec.describe "Clients" do
   include Devise::Test::IntegrationHelpers
@@ -46,6 +48,23 @@ RSpec.describe "Clients" do
       get client_path(client)
 
       expect(response).to have_http_status(:ok)
+    end
+
+    it "uses the shared lazy thumbnail in the service history" do
+      appointment = create(:appointment, client: client, user: user)
+      note = create(:service_note, appointment: appointment, client: client, user: user)
+      note.photos.attach(file)
+
+      expect do
+        get client_path(client)
+      end.not_to change(ActiveStorage::VariantRecord, :count)
+
+      expect(response).to have_http_status(:ok)
+      image = Nokogiri::HTML(response.body).at_css("img.style-photo")
+      key = note.photos.first.variant(:thumb).variation.key
+
+      expect(URI::DEFAULT_PARSER.unescape(URI.parse(image["src"]).path)).to include(key)
+      expect(image["loading"]).to eq("lazy")
     end
 
     it "shows archived client for historical records" do
@@ -291,6 +310,285 @@ RSpec.describe "Clients" do
       patch client_path(client), params: { client: { first_name: "", last_name: "", phone: "" } }
 
       expect(response).to have_http_status(:unprocessable_content)
+    end
+  end
+
+  describe "photo uploads" do
+    let(:limit) { Photos::Limits::MAX_ATTACHMENTS }
+    let(:new_client_params) { { first_name: "Photo", last_name: "Client", phone: "+380930000999" } }
+
+    def photo_uploads(count)
+      Array.new(count) { fixture_file_upload(Rails.root.join("spec/fixtures/files/test_image.jpg"), "image/jpeg") }
+    end
+
+    def photo_error(key, **options)
+      I18n.t("activerecord.errors.models.client.attributes.photos.#{key}", **options)
+    end
+
+    context "when creating a client" do
+      it "optimizes a PNG upload and saves it as JPEG" do
+        Tempfile.create([ "client-photo-", ".png" ]) do |source|
+          Vips::Image.black(2000, 1000, bands: 3).copy(interpretation: :srgb).pngsave(source.path)
+          upload = fixture_file_upload(source.path, "image/png")
+
+          post clients_path, params: { client: new_client_params.merge(photos: [ upload ]) }
+
+          record = user.clients.find_by!(phone: new_client_params[:phone])
+          blob = record.photos.first.blob
+          image = Vips::Image.new_from_buffer(blob.download, "")
+
+          expect(response).to redirect_to(client_url(record, locale: I18n.locale))
+          expect(blob.filename.extension).to eq("jpg")
+          expect(blob.content_type).to eq("image/jpeg")
+          expect(image.width).to eq(Photos::Optimizer::MAX_DIMENSION)
+          expect(image.height).to eq(960)
+        end
+      end
+
+      it "allows exactly the maximum number of photos" do
+        post clients_path, params: { client: new_client_params.merge(photos: [ "", *photo_uploads(limit) ]) }
+
+        record = user.clients.find_by!(phone: new_client_params[:phone])
+
+        expect(response).to redirect_to(client_url(record, locale: I18n.locale))
+        expect(record.photos.count).to eq(limit)
+      end
+
+      it "does not create a client when the image is invalid" do
+        Tempfile.create([ "invalid-photo-", ".jpg" ]) do |source|
+          source.write("Not an image")
+          source.flush
+          upload = fixture_file_upload(source.path, "image/jpeg")
+
+          expect do
+            post clients_path, params: { client: new_client_params.merge(photos: [ upload ]) }
+          end.not_to change(Client, :count)
+        end
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(photo_error(:unsupported_format))
+      end
+
+      it "renders localized photo errors and retains the entered name on a Turbo request" do
+        optimizer = instance_double(Photos::Optimizer)
+        allow(Photos::Optimizer).to receive(:new).and_return(optimizer)
+        allow(optimizer).to receive(:call).and_raise(Photos::Optimizer::FileTooLarge, "internal error")
+
+        post clients_path(locale: :uk, format: :turbo_stream),
+          params: { client: new_client_params.merge(photos: [ file ]) }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.media_type).to eq("text/html")
+        expect(response.body).to include(I18n.t("activerecord.errors.models.client.attributes.photos.file_too_large",
+          locale: :uk, max_size: Photos::Optimizer::MAX_FILE_SIZE / 1.megabyte))
+        expect(response.body).to include(I18n.t("photos.reselect_after_error", locale: :uk))
+        expect(response.body).not_to include("internal error")
+        expect(Nokogiri::HTML(response.body).at_css("#c_f_1")["value"]).to eq(new_client_params[:first_name])
+      end
+
+      it "rejects too many photos without invoking the optimizer or saving the client" do
+        allow(Photos::Optimizer).to receive(:new).and_call_original
+
+        expect do
+          post clients_path, params: { client: new_client_params.merge(photos: photo_uploads(limit + 1)) }
+        end.not_to change(Client, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(photo_error(:too_many, count: limit))
+        expect(Photos::Optimizer).not_to have_received(:new)
+      end
+    end
+
+    context "when updating a client" do
+      it "appends new photos while preserving existing attachment IDs" do
+        client.photos.attach(photo_uploads(limit - 2))
+        existing_ids = client.photos.attachments.pluck(:id)
+
+        patch client_path(client), params: { client: { first_name: "Updated", photos: photo_uploads(2) } }
+
+        expect(response).to redirect_to(client_url(client, locale: I18n.locale))
+        expect(client.reload.first_name).to eq("Updated")
+        expect(client.photos.count).to eq(limit)
+        expect(client.photos.attachments.pluck(:id)).to include(*existing_ids)
+      end
+
+      it "rejects a batch that exceeds the remaining capacity before optimization" do
+        client.photos.attach(photo_uploads(limit - 2))
+        original_name = client.first_name
+        allow(Photos::Optimizer).to receive(:new).and_call_original
+
+        expect do
+          patch client_path(client), params: { client: { first_name: "Updated", photos: photo_uploads(3) } }
+        end.not_to change(ActiveStorage::Blob, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(photo_error(:too_many, count: limit))
+        expect(client.reload.first_name).to eq(original_name)
+        expect(client.photos.count).to eq(limit - 2)
+        expect(Photos::Optimizer).not_to have_received(:new)
+      end
+
+      it "rejects adding one photo to a full profile" do
+        client.photos.attach(photo_uploads(limit))
+
+        patch client_path(client), params: { client: { photos: [ file ] } }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(client.reload.photos.count).to eq(limit)
+      end
+
+      it "allows editing a full profile without uploading photos" do
+        client.photos.attach(photo_uploads(limit))
+
+        patch client_path(client), params: { client: { first_name: "Updated", photos: [ "" ] } }
+
+        expect(response).to redirect_to(client_url(client, locale: I18n.locale))
+        expect(client.reload.first_name).to eq("Updated")
+        expect(client.photos.count).to eq(limit)
+      end
+
+      it "allows adding a photo after removing one from a full profile" do
+        client.photos.attach(photo_uploads(limit))
+        photo_id = client.photos.first.id
+
+        delete delete_photo_client_path(client, photo_id: photo_id)
+        patch client_path(client), params: { client: { photos: [ file ] } }
+
+        expect(response).to redirect_to(client_url(client, locale: I18n.locale))
+        expect(client.reload.photos.count).to eq(limit)
+        expect(client.photos.attachments.pluck(:id)).not_to include(photo_id)
+      end
+
+      it "does not persist photos when client attributes are invalid" do
+        client.photos.attach(file)
+
+        expect do
+          patch client_path(client), params: { client: { first_name: "", photos: photo_uploads(1) } }
+        end.not_to change(ActiveStorage::Blob, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(client.reload.photos.count).to eq(1)
+        expect(client.first_name).to be_present
+      end
+
+      it "does not persist any part of a batch containing an invalid image" do
+        client.photos.attach(file)
+        original_name = client.first_name
+
+        Tempfile.create([ "invalid-photo-", ".jpg" ]) do |source|
+          source.write("Not an image")
+          source.flush
+          invalid_upload = fixture_file_upload(source.path, "image/jpeg")
+
+          expect do
+            patch client_path(client), params: { client: { first_name: "Updated", photos: [ *photo_uploads(1), invalid_upload ] } }
+          end.not_to change(ActiveStorage::Blob, :count)
+        end
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(photo_error(:unsupported_format))
+        expect(client.reload.first_name).to eq(original_name)
+        expect(client.photos.count).to eq(1)
+      end
+
+      it "rechecks the limit after another upload fills the remaining capacity" do
+        client.photos.attach(photo_uploads(limit - 1))
+        original_name = client.first_name
+
+        allow(Photos::AttachmentProcessor).to receive(:new).and_wrap_original do |constructor, files|
+          Client.find(client.id).photos.attach(photo_uploads(1))
+          constructor.call(files)
+        end
+
+        patch client_path(client), params: { client: { first_name: "Updated", photos: [ file ] } }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(photo_error(:too_many, count: limit))
+        expect(client.reload.first_name).to eq(original_name)
+        expect(client.photos.count).to eq(limit)
+      end
+    end
+
+    context "when restoring an archived client" do
+      let(:restore_params) { { first_name: client.first_name, last_name: client.last_name, phone: client.phone } }
+
+      before { client.update!(archived_at: 1.day.ago) }
+
+      it "restores the client and appends photos up to the limit" do
+        client.photos.attach(photo_uploads(limit - 1))
+        existing_ids = client.photos.attachments.pluck(:id)
+
+        expect do
+          post clients_path, params: { client: restore_params.merge(photos: [ file ]) }
+        end.not_to change(Client, :count)
+
+        expect(response).to redirect_to(client_url(client, locale: I18n.locale))
+        expect(client.reload).not_to be_archived
+        expect(client.photos.count).to eq(limit)
+        expect(client.photos.attachments.pluck(:id)).to include(*existing_ids)
+      end
+
+      it "keeps the client archived if optimization fails" do
+        client.photos.attach(file)
+        Tempfile.create([ "invalid-photo-", ".jpg" ]) do |source|
+          source.write("Not an image")
+          source.flush
+          upload = fixture_file_upload(source.path, "image/jpeg")
+
+          post clients_path, params: { client: restore_params.merge(photos: [ upload ]) }
+        end
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(photo_error(:unsupported_format))
+        expect(client.reload).to be_archived
+        expect(client.photos.count).to eq(1)
+      end
+
+      it "keeps the client archived if the upload exceeds the limit" do
+        client.photos.attach(photo_uploads(limit))
+
+        post clients_path, params: { client: restore_params.merge(photos: [ file ]) }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(photo_error(:too_many, count: limit))
+        expect(client.reload).to be_archived
+        expect(client.photos.count).to eq(limit)
+      end
+    end
+
+    context "when existing photos already exceed the limit" do
+      before do
+        original_limit = limit
+        stub_const("Photos::Limits::MAX_ATTACHMENTS", original_limit + 1)
+        client.photos.attach(photo_uploads(original_limit + 1))
+        stub_const("Photos::Limits::MAX_ATTACHMENTS", original_limit)
+      end
+
+      it "allows updating the profile without adding photos" do
+        patch client_path(client), params: { client: { first_name: "Updated" } }
+
+        expect(response).to redirect_to(client_url(client, locale: I18n.locale))
+        expect(client.reload.first_name).to eq("Updated")
+        expect(client.photos.count).to eq(limit + 1)
+      end
+
+      it "allows restoring a legacy client without adding photos" do
+        client.update!(archived_at: 1.day.ago)
+        attributes = { first_name: client.first_name, last_name: client.last_name, phone: client.phone }
+
+        post clients_path, params: { client: attributes }
+
+        expect(response).to redirect_to(client_url(client, locale: I18n.locale))
+        expect(client.reload).not_to be_archived
+        expect(client.photos.count).to eq(limit + 1)
+      end
+
+      it "rejects new photos without deleting the existing ones" do
+        patch client_path(client), params: { client: { photos: [ file ] } }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(client.reload.photos.count).to eq(limit + 1)
+      end
     end
   end
 

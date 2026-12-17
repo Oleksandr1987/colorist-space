@@ -1,5 +1,6 @@
 <div class="client-form-unsaved"
      data-controller="unsaved-changes<%= ' client-duplicates' if @client.new_record? %>"
+     data-unsaved-changes-initial-dirty-value="<%= @client.errors.any? %>"
      data-unsaved-changes-back-url-value="<%= @client.new_record? ? clients_path : client_path(@client) %>"
      <% if @client.new_record? %>
        data-client-duplicates-url-value="<%= duplicates_clients_path %>"
@@ -20,6 +21,16 @@
     </header>
 
     <div class="client-form-content">
+      <% if @client.errors[:photos].present? || @photos_need_reselection %>
+        <div class="form-errors" role="alert">
+          <% @client.errors[:photos].each do |message| %>
+            <div class="form-error"><%= message %></div>
+          <% end %>
+          <% if @photos_need_reselection %>
+            <div class="form-error"><%= t("photos.reselect_after_error") %></div>
+          <% end %>
+        </div>
+      <% end %>
       <div class="login__field">
         <label for="c_f_1">
           <%= t("clients.form.first_name_safari") %>

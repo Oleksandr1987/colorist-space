@@ -1,7 +1,28 @@
+<% max_photos = Photos::Limits::MAX_ATTACHMENTS %>
+<% max_file_size = Photos::Optimizer::MAX_FILE_SIZE %>
+<% allowed_content_types = Photos::Optimizer::ALLOWED_CONTENT_TYPES %>
+<% accept = (allowed_content_types + allowed_content_types.map { |type| ".#{type.split("/").last}" } + [".jpg"]).join(",") %>
+<% photo_count = @service_note.photos.attachments.size %>
+<% validation_messages = {
+  tooMany: t("photos.validation.too_many", count: "%{count}"),
+  emptyFile: t("photos.validation.empty_file", filename: "%{filename}"),
+  fileTooLarge: t("photos.validation.file_too_large", filename: "%{filename}", max_size: max_file_size / 1.megabyte),
+  unsupportedFormat: t("photos.validation.unsupported_format", filename: "%{filename}")
+} %>
+
 <div class="service-note-photos"
      data-controller="photo"
+     data-action="turbo:before-cache@document->photo#resetUploadPreviews"
+     data-photo-preview-unavailable-value="<%= t("photos.preview_unavailable") %>"
      data-photo-remove-icon-value="<%= asset_path("remove.png") %>"
-     data-photo-remove-label-value="<%= t("photos.remove") %>">
+     data-photo-delete-confirm-value="<%= t("photos.delete_confirm") %>"
+     data-photo-delete-failed-value="<%= t("photos.delete_failed") %>"
+     data-photo-remove-label-value="<%= t("photos.remove") %>"
+     data-photo-max-photos-value="<%= max_photos %>"
+     data-photo-max-file-size-value="<%= max_file_size %>"
+     data-photo-allowed-content-types-value="<%= allowed_content_types.to_json %>"
+     data-photo-validation-messages-value="<%= validation_messages.to_json %>">
+  <%= render "service_notes/photo_upload_status", photo_count: photo_count, max_photos: max_photos %>
   <div class="photos-actions">
     <!-- CAMERA -->
     <label class="upload-btn">
@@ -9,7 +30,7 @@
 
       <input type="file"
              multiple
-             accept="image/*"
+             accept="<%= accept %>"
              capture="environment"
              class="hidden-file-input"
              data-photo-target="picker"
@@ -21,16 +42,16 @@
 
       <input type="file"
              multiple
-             accept="image/*"
+             accept="<%= accept %>"
              class="hidden-file-input"
              data-photo-target="picker"
              data-action="change->photo#preview">
     </label>
   </div>
   <!-- FORM FILE INPUT -->
-  <%= f.file_field :photos, multiple: true, accept: "image/*", class: "hidden-file-input", data: { photo_target: "input" } %>
+  <%= f.file_field :photos, multiple: true, accept: accept, class: "hidden-file-input", data: { photo_target: "input" } %>
   <!-- PHOTOS GALLERY -->
   <%= render "service_notes/photos_gallery", service_note: @service_note, client: @client %>
   <!-- PHOTO PREVIEW MODAL -->
-  <%= render "service_notes/photo_preview_modal" %>
+  <%= render "service_notes/photo_preview_modal", accept: accept, photo_count: photo_count, max_photos: max_photos %>
 </div>

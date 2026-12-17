@@ -3,7 +3,9 @@ class Client < ApplicationRecord
 
   belongs_to :user
 
-  has_many_attached :photos
+  has_many_attached :photos do |attachable|
+    Photos::Variants.register(attachable)
+  end
   has_many :appointments, dependent: :destroy
   has_many :service_notes, dependent: :destroy
   has_many :client_phones, dependent: :destroy
@@ -17,6 +19,7 @@ class Client < ApplicationRecord
   validate :birthday_must_be_valid
   validate :normalized_name_must_be_unique
   validate :phone_not_used_in_client_phones
+  validate :photo_count_within_limit
   validates :normalized_name, presence: true
 
   before_validation :set_normalized_name
@@ -109,6 +112,13 @@ class Client < ApplicationRecord
     "#{first_name} #{last_name}".strip
   end
 
+  def check_photo_capacity(additional_count)
+    return true if additional_count.zero? || photos.attachments.size + additional_count <= Photos::Limits::MAX_ATTACHMENTS
+
+    errors.add(:photos, :too_many, count: Photos::Limits::MAX_ATTACHMENTS)
+    false
+  end
+
   def attach_photos(files)
     photos.attach(files) if files.present?
   end
@@ -138,6 +148,14 @@ class Client < ApplicationRecord
   end
 
   private
+
+  def photo_count_within_limit
+    return unless attachment_changes.key?("photos")
+    return if photos.attachments.size <= Photos::Limits::MAX_ATTACHMENTS
+    return unless photos.attachments.any?(&:new_record?)
+
+    errors.add(:photos, :too_many, count: Photos::Limits::MAX_ATTACHMENTS)
+  end
 
   def birthday_must_be_valid
     return if birthday.blank?

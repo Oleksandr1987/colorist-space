@@ -40,20 +40,17 @@ class ServiceNotesController < ApplicationController
       @service_note.service_ids = @service_note.appointment.service_ids
     end
 
-    if @service_note.valid?
-      ServiceNote.transaction do
-        @service_note.save!
-        Formulas::SyncCharges.new(service_note: @service_note).call
-      end
+    saved = save_with_photos do |attachables|
+      persist_service_note(attachables)
+    end
 
-      attach_photos
-
+    if saved
       redirect_to edit_client_service_note_path(@client, @service_note, step: params[:step]), status: :see_other
     else
       @appointment = @service_note.appointment
-      @selected_service_ids = service_ids || []
+      @selected_service_ids = @service_note.service_ids
 
-      render :new, status: :unprocessable_content
+      render :new, formats: [ :html ], status: :unprocessable_content
     end
   end
 
@@ -63,35 +60,14 @@ class ServiceNotesController < ApplicationController
   end
 
   def update
-    service_ids =
-      if params[:service_note].key?("service_ids")
-        Array(params[:service_note][:service_ids]).compact_blank.uniq
-      else
-        @service_note.service_ids
-      end
+    saved = save_with_photos do |attachables|
+      assign_update_attributes
 
-    care_products = params[:service_note].key?("care_products") ? parse_care_products : @service_note.care_products
+      clear_services = params[:service_note].key?("service_ids") && @selected_service_ids.empty?
+      persist_service_note(attachables, clear_services: clear_services)
+    end
 
-    attributes =
-      service_note_params
-        .except(:photos, :service_ids, :care_products)
-        .merge(service_ids: service_ids, care_products: care_products)
-
-    @service_note.assign_attributes(attributes)
-
-    if @service_note.valid?
-      ServiceNote.transaction do
-        @service_note.save!
-
-        if params[:service_note].key?("service_ids") && service_ids.empty?
-          @service_note.appointment.sync_services_with_prices!([])
-        end
-
-        Formulas::SyncCharges.new(service_note: @service_note).call
-      end
-
-      attach_photos
-
+    if saved
       respond_to do |format|
         format.turbo_stream
 
@@ -101,9 +77,9 @@ class ServiceNotesController < ApplicationController
       end
     else
       @appointment = @service_note.appointment
-      @selected_service_ids = service_ids
+      assign_update_attributes(persist_services: false) if @selected_service_ids.nil?
 
-      render :edit, status: :unprocessable_content
+      render :edit, formats: [ :html ], status: :unprocessable_content
     end
   end
 
@@ -122,7 +98,7 @@ class ServiceNotesController < ApplicationController
     photo = @service_note.photos.attachments.find_by(id: params[:photo_id])
 
     unless photo
-      return render json: { error: "Photo not found" }, status: :not_found
+      return render json: { error: t("photos.not_found") }, status: :not_found
     end
 
     @service_note.update!(main_photo_id: photo.id)
@@ -131,7 +107,11 @@ class ServiceNotesController < ApplicationController
   end
 
   def delete_photo
-    photo = @service_note.photos.attachments.find(params[:photo_id])
+    photo = @service_note.photos.attachments.find_by(id: params[:photo_id])
+
+    unless photo
+      return render json: { error: t("photos.not_found") }, status: :not_found
+    end
 
     if @service_note.main_photo_id == photo.id
       @service_note.update_column(:main_photo_id, nil)
@@ -235,13 +215,67 @@ class ServiceNotesController < ApplicationController
     []
   end
 
-  # :nocov:
-  def attach_photos
-    photos = Array(params.dig(:service_note, :photos)).compact_blank
+  def assign_update_attributes(persist_services: true)
+    @selected_service_ids =
+      if params[:service_note].key?("service_ids")
+        Array(params[:service_note][:service_ids]).compact_blank.uniq
+      else
+        @service_note.service_ids
+      end
 
-    return if photos.empty?
+    care_products = params[:service_note].key?("care_products") ? parse_care_products : @service_note.care_products
 
-    @service_note.photos.attach(photos)
+    attributes = service_note_params.except(:photos, :service_ids, :care_products)
+
+    # Association IDs write join records for persisted notes; only assign them
+    # inside the existing transaction, never while preparing a failed form.
+    attributes[:service_ids] = @selected_service_ids if persist_services
+    attributes[:care_products] = care_products
+
+    @service_note.assign_attributes(attributes)
   end
-  # :nocov:
+
+  def save_with_photos
+    files = Array(service_note_params[:photos]).reject do |file|
+      file.nil? || (file.is_a?(String) && file.blank?)
+    end
+
+    @photos_need_reselection = files.any?
+
+    return false unless @service_note.check_photo_capacity(files.size)
+
+    Photos::AttachmentProcessor.new(files).call do |attachables|
+      if @service_note.persisted?
+        @service_note.with_lock(requires_new: true) do
+          next false unless @service_note.check_photo_capacity(attachables.size)
+
+          yield attachables
+        end
+      else
+        ServiceNote.transaction(requires_new: true) do
+          yield attachables
+        end
+      end
+    end
+  rescue Photos::Optimizer::Error => error
+    Photos::UploadErrors.add(@service_note, error)
+    false
+  end
+
+  def persist_service_note(attachables, clear_services: false)
+    @service_note.photos = @service_note.photos.blobs + attachables if attachables.any?
+
+    unless @service_note.save
+      @service_note.attachment_changes.delete("photos")
+      raise ActiveRecord::Rollback
+    end
+
+    if clear_services
+      @service_note.appointment.sync_services_with_prices!([])
+    end
+
+    Formulas::SyncCharges.new(service_note: @service_note).call
+
+    true
+  end
 end

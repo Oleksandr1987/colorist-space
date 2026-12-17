@@ -13,7 +13,9 @@ class ServiceNote < ApplicationRecord
   has_many :care_product_stock_movements, dependent: :nullify
   has_many :care_product_sales, dependent: :nullify
 
-  has_many_attached :photos
+  has_many_attached :photos do |attachable|
+    Photos::Variants.register(attachable)
+  end
 
   accepts_nested_attributes_for :formula_steps, allow_destroy: true
   accepts_nested_attributes_for :haircut_steps, allow_destroy: true, reject_if: :reject_empty_haircut_step?
@@ -22,6 +24,7 @@ class ServiceNote < ApplicationRecord
   validate :appointment_belongs_to_client_and_user
   validate :care_products_stock_available
   validate :care_products_are_active_for_stock_increase
+  validate :photo_count_within_limit
 
   scope :for_client, ->(client_id) {
     where(client_id: client_id).order(created_at: :desc)
@@ -35,6 +38,13 @@ class ServiceNote < ApplicationRecord
 
   after_create :create_care_product_sales
   after_update :sync_care_product_sales, if: :saved_change_to_care_products?
+
+  def check_photo_capacity(additional_count)
+    return true if additional_count.zero? || photos.attachments.size + additional_count <= Photos::Limits::MAX_ATTACHMENTS
+
+    errors.add(:photos, :too_many, count: Photos::Limits::MAX_ATTACHMENTS)
+    false
+  end
 
   def decorated_photos
     photos.map { |photo| PhotoDecorator.decorate(photo) }
@@ -133,6 +143,14 @@ class ServiceNote < ApplicationRecord
   end
 
   private
+
+  def photo_count_within_limit
+    return unless attachment_changes.key?("photos")
+    return if photos.attachments.size <= Photos::Limits::MAX_ATTACHMENTS
+    return unless photos.attachments.any?(&:new_record?)
+
+    errors.add(:photos, :too_many, count: Photos::Limits::MAX_ATTACHMENTS)
+  end
 
   def appointment_belongs_to_client_and_user
     return if appointment.blank?

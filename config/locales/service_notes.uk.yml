@@ -2,3 +2,17 @@ uk:
   service_notes:
     messages:
       deleted: "Дані про запис видалено"
+  activerecord:
+    attributes:
+      service_note:
+        photos: "Фотографії"
+    errors:
+      models:
+        service_note:
+          attributes:
+            photos:
+              too_many: "— можна зберегти не більше %{count} фотографій."
+              invalid_upload: "— не вдалося обробити фотографії. Перевірте файли та спробуйте ще раз."
+              unsupported_format: "— формат фотографії не підтримується. Виберіть JPEG, PNG, WebP, HEIC або HEIF."
+              file_too_large: "— розмір фотографії перевищує %{max_size} МіБ."
+              image_too_large: "— роздільна здатність фотографії перевищує %{max_pixels} Мп."

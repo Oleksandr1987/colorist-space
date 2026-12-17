@@ -146,6 +146,12 @@ uk:
               client_already_exists: "Клієнт із таким ім’ям уже існує."
             phone:
               client_already_exists: "Цей номер телефону вже використовується."
+            photos:
+              too_many: "Можна зберегти не більше %{count} фотографій."
+              invalid_upload: "Не вдалося обробити фотографії. Перевірте файли та спробуйте ще раз."
+              unsupported_format: "Формат фотографії не підтримується. Виберіть JPEG, PNG, WebP, HEIC або HEIF."
+              file_too_large: "Розмір фотографії перевищує %{max_size} МіБ."
+              image_too_large: "Роздільна здатність фотографії перевищує %{max_pixels} Мп."
 
         client_phone:
           attributes:
@@ -160,6 +166,19 @@ uk:
     preview: "Перегляд фото"
     add_more: "Додати ще фото"
     preview_hint: "Фото будуть збережені разом із записом"
+    preview_unavailable: "Попередній перегляд недоступний. Файл буде перевірено під час збереження."
+    delete_confirm: "Видалити фотографію?"
+    delete_failed: "Не вдалося видалити фотографію. Спробуйте ще раз."
+    main_photo_failed: "Не вдалося змінити основну фотографію. Спробуйте ще раз."
+    not_found: "Фотографію не знайдено."
+    reselect_after_error: "Нові фотографії не збережено. Виберіть їх повторно перед збереженням."
+    count_label: "Фотографії"
+    limit_reached: "Досягнуто ліміту фотографій. Видаліть фото, щоб додати нове."
+    validation:
+      too_many: "Можна додати ще фото: %{count}. Виберіть менше файлів."
+      empty_file: "Файл «%{filename}» порожній."
+      file_too_large: "Файл «%{filename}» перевищує ліміт %{max_size} МіБ."
+      unsupported_format: "Формат файлу «%{filename}» не підтримується. Виберіть JPEG, PNG, WebP, HEIC або HEIF."
 
   date:
     formats:
