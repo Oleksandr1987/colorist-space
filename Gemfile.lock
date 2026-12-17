@@ -544,7 +544,7 @@ DEPENDENCIES
   propshaft
   puma (>= 5.0)
   pundit (= 2.5)
-  rails (>= 8.1.4.1)
+  rails (~> 8.1.4, >= 8.1.4.1)
   rails-i18n (~> 8.1)
   rspec-rails (~> 8.0, >= 8.0.2)
   rubocop-rails-omakase
