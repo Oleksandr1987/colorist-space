@@ -160,6 +160,13 @@ en:
     preview: "Photo preview"
     add_more: "Add more photos"
     preview_hint: "Photos will be saved together with the service note"
+    count_label: "Photos"
+    limit_reached: "Photo limit reached. Remove a photo to add another."
+    validation:
+      too_many: "Remaining photo slots: %{count}. Select fewer files."
+      empty_file: "The file “%{filename}” is empty."
+      file_too_large: "The file “%{filename}” exceeds the %{max_size} MiB limit."
+      unsupported_format: "The format of “%{filename}” is not supported. Choose JPEG, PNG, WebP, HEIC or HEIF."
 
   date:
     formats:

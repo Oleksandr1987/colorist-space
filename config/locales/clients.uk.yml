@@ -163,6 +163,13 @@ uk:
     preview: "Перегляд фото"
     add_more: "Додати ще фото"
     preview_hint: "Фото будуть збережені разом із записом"
+    count_label: "Фотографії"
+    limit_reached: "Досягнуто ліміту фотографій. Видаліть фото, щоб додати нове."
+    validation:
+      too_many: "Можна додати ще фото: %{count}. Виберіть менше файлів."
+      empty_file: "Файл «%{filename}» порожній."
+      file_too_large: "Файл «%{filename}» перевищує ліміт %{max_size} МіБ."
+      unsupported_format: "Формат файлу «%{filename}» не підтримується. Виберіть JPEG, PNG, WebP, HEIC або HEIF."
 
   date:
     formats:

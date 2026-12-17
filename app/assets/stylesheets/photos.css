@@ -126,6 +126,35 @@
   margin-top: 0;
 }
 
+/* ===== UPLOAD STATUS ===== */
+.photo-upload-status {
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.photo-upload-count {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-upload-limit,
+.photo-upload-error {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.photo-upload-error {
+  color: #9e2424;
+}
+
+.upload-btn[aria-disabled="true"],
+.photo-preview-add[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* ===== PHOTO PREVIEW MODAL ===== */
 .photo-preview-modal {
   position: fixed;

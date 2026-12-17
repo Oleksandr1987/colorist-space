@@ -16,6 +16,7 @@
 
   <!-- CONTENT -->
   <div class="photo-preview-content">
+    <%= render "service_notes/photo_upload_status", photo_count: photo_count, max_photos: max_photos %>
 
     <!-- PREVIEW GRID -->
     <div class="photos-grid"
@@ -38,7 +39,7 @@
 
         <input type="file"
                multiple
-               accept="image/*"
+               accept="<%= accept %>"
                class="hidden-file-input"
                data-photo-target="picker"
                data-action="change->photo#preview">

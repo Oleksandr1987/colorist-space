@@ -1,0 +1,10 @@
+<div class="photo-upload-status">
+  <div class="photo-upload-count">
+    <span><%= t("photos.count_label") %></span>
+    <span data-photo-target="counter" aria-live="polite"><%= "#{photo_count}/#{max_photos}" %></span>
+  </div>
+  <p class="photo-upload-limit" data-photo-target="limitMessage" <%= "hidden" if photo_count < max_photos %>>
+    <%= t("photos.limit_reached") %>
+  </p>
+  <p class="photo-upload-error" data-photo-target="error" role="alert" hidden></p>
+</div>
