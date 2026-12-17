@@ -143,6 +143,9 @@ en:
               client_already_exists: "A client with this name already exists."
             phone:
               client_already_exists: "This phone number is already in use."
+            photos:
+              too_many: "You can save a maximum of %{count} photos."
+              invalid_upload: "Could not process the photos. Check the files and try again."
 
         client_phone:
           attributes:

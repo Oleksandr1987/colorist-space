@@ -146,6 +146,9 @@ uk:
               client_already_exists: "Клієнт із таким ім’ям уже існує."
             phone:
               client_already_exists: "Цей номер телефону вже використовується."
+            photos:
+              too_many: "Можна зберегти не більше %{count} фотографій."
+              invalid_upload: "Не вдалося обробити фотографії. Перевірте файли та спробуйте ще раз."
 
         client_phone:
           attributes:
