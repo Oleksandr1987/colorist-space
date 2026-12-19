@@ -4,7 +4,7 @@ class FormulaProductsController < ApplicationController
 
   def index
     @formula_products = current_user.formula_products.ordered
-    @formula_category = %w[color oxidant additive].include?(params[:category]) ? params[:category] : "color"
+    @formula_category = selected_category
 
     @color_brands = FormulaProduct.brands_for(@formula_products, "color")
     @oxidant_brands = FormulaProduct.brands_for(@formula_products, "oxidant")
@@ -13,7 +13,7 @@ class FormulaProductsController < ApplicationController
   end
 
   def new
-    @formula_product = current_user.formula_products.build(category: params[:category])
+    @formula_product = current_user.formula_products.build(category: selected_category)
   end
 
   def create
@@ -66,6 +66,10 @@ class FormulaProductsController < ApplicationController
   end
 
   private
+
+  def selected_category
+    %w[color oxidant additive].include?(params[:category]) ? params[:category] : "color"
+  end
 
   def set_formula_product
     @formula_product = current_user.formula_products.find(params[:id])
