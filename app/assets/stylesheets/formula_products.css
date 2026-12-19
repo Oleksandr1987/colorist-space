@@ -395,20 +395,15 @@
 /* MOBILE */
 @media (max-width: 360px) {
   .formula-product-item {
-    padding: 10px;
     gap: 6px;
   }
 
   .formula-product-actions .icon-button {
-    width: 36px;
+    width: 44px;
     height: 44px;
   }
 
-  .formula-category-tabs .filter-button {
-    padding-inline: 14px;
-  }
-
-   .formula-category-buttons {
+  .formula-category-buttons {
     gap: 10px;
   }
 
@@ -426,10 +421,8 @@
 
 @media (max-width: 768px) {
   .formula-products-page {
-    height: 100dvh;
     min-height: 0;
     padding: 16px;
-    padding-bottom: calc(90px + env(safe-area-inset-bottom));
     box-sizing: border-box;
   }
 
