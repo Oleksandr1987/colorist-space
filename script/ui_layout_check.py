@@ -45,6 +45,26 @@ def check_page(page, path, base_url, *, signed_in, screenshot_dir=None):
       scrollWidth: document.documentElement.scrollWidth
     })""")
     assert result["scrollWidth"] <= result["viewport"] + 1, f"{path}: horizontal overflow {result}"
+    if path in ("/clients", "/formula_products", "/appointments/all"):
+        scroll_state = page.evaluate("""() => ({
+          viewportHeight: window.innerHeight,
+          documentHeight: document.documentElement.scrollHeight,
+          innerScrollable: [...document.querySelectorAll(
+            ".client-list, .scrollable-service-list, .appointments-scroll-content"
+          )].some(el => el.scrollHeight > el.clientHeight + 1 &&
+                        getComputedStyle(el).overflowY === "auto")
+        })""")
+        assert not (scroll_state["innerScrollable"] and
+                    scroll_state["documentHeight"] > scroll_state["viewportHeight"] + 2), (
+            f"{path}: competing document and list scrollbars {scroll_state}"
+        )
+    if path == "/appointments/all":
+        list_bounds = page.locator(".appointments-scroll-content").bounding_box()
+        filter_bounds = page.locator(".analytics-floating-filter-button").bounding_box()
+        assert list_bounds and filter_bounds
+        assert list_bounds["y"] + list_bounds["height"] <= filter_bounds["y"] + 1, (
+            "history filter overlaps the list actions"
+        )
     if path == "/settings":
         field = page.locator(".settings-language-select")
         assert field.count() == 1, "language selector missing"

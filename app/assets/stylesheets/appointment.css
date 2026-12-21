@@ -606,7 +606,9 @@
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 0 2px 100px 0;
+  /* Keep record actions above the fixed filter controls. */
+  margin-bottom: 56px;
+  padding: 0 2px 8px 0;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
 
