@@ -66,6 +66,41 @@ body:has(> .bottom-nav) > main {
   font-family: inherit;
 }
 
+/* WebKit's native menulist can ignore min-height. Keep the real select
+   and native picker, but style the closed control consistently. */
+.language-select,
+.settings-language-select {
+  -webkit-appearance: none;
+  appearance: none;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  box-sizing: border-box;
+  padding: 8px 36px 8px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-input);
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-input);
+  line-height: normal;
+}
+
+@media (forced-colors: active) {
+  .language-select,
+  .settings-language-select {
+    -webkit-appearance: auto;
+    appearance: auto;
+    background-image: none;
+    padding-right: 12px;
+  }
+}
+
 :where(button, a, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--ui-accent);
   outline-offset: 2px;

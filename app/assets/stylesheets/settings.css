@@ -132,15 +132,6 @@ button.settings-link {
 /* Language */
 .settings-language-select {
   width: 100%;
-  min-height: var(--control-height);
-  box-sizing: border-box;
-  padding: 8px 12px;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-input);
-  background: #fff;
-  color: inherit;
-  font: inherit;
-  font-size: var(--font-size-input);
 }
 
 /* Subscription status */

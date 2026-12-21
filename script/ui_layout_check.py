@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 
-PUBLIC_PAGES = ("/users/sign_in", "/users/sign_up", "/users/password/new")
+PUBLIC_PAGES = ("/", "/users/sign_in", "/users/sign_up", "/users/password/new")
 PAGES = (
     "/appointments/calendar", "/appointments/new", "/appointments/all",
     "/clients", "/clients/new", "/admin", "/services", "/services/new",
@@ -39,6 +39,11 @@ def check_page(page, path, base_url, *, signed_in, screenshot_dir=None):
         assert not urlsplit(page.url).path.endswith("/sign_in"), f"{path}: redirected to login"
     else:
         page.locator(".login__input").first.wait_for(state="visible")
+
+    # Capture the rendered page even when a layout assertion fails.
+    if screenshot_dir:
+        name = path.strip("/").replace("/", "-").replace("?", "-").replace("=", "-") or "home"
+        page.screenshot(path=str(screenshot_dir / f"{name}.png"))
 
     result = page.evaluate("""() => ({
       viewport: document.documentElement.clientWidth,
@@ -65,14 +70,16 @@ def check_page(page, path, base_url, *, signed_in, screenshot_dir=None):
         assert list_bounds["y"] + list_bounds["height"] <= filter_bounds["y"] + 1, (
             "history filter overlaps the list actions"
         )
-    if path == "/settings":
-        field = page.locator(".settings-language-select")
-        assert field.count() == 1, "language selector missing"
-        assert field.bounding_box()["height"] >= 45, "language selector too short"
-        assert field.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") >= 16
-    if screenshot_dir:
-        name = path.strip("/").replace("/", "-").replace("?", "-").replace("=", "-")
-        page.screenshot(path=str(screenshot_dir / f"{name}.png"))
+    if path in ("/", "/settings"):
+        selector = ".language-select" if path == "/" else ".settings-language-select"
+        field = page.locator(selector)
+        assert field.count() == 1, f"{path}: language selector missing"
+        bounds = field.bounding_box()
+        font_size = field.evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
+        assert bounds and bounds["height"] >= 45, (
+            f"{path}: language selector too short: {bounds}, font={font_size}px"
+        )
+        assert font_size >= 16, f"{path}: language selector font too small: {font_size}px"
 
 
 def check_wizard(page, path, base_url, screenshot_dir=None):
@@ -122,7 +129,10 @@ def main():
                     try:
                         page = context.new_page()
                         for path in PUBLIC_PAGES:
-                            check_page(page, path, base_url, signed_in=False, screenshot_dir=shots)
+                            try:
+                                check_page(page, path, base_url, signed_in=False, screenshot_dir=shots)
+                            except Exception as error:
+                                failures.append(f"{engine}/{width} {path}: {error}")
                         page.goto(base_url + "/users/sign_in", wait_until="domcontentloaded")
                         page.locator('input[name="user[login]"]').fill(email)
                         page.locator('input[name="user[password]"]').fill(password)

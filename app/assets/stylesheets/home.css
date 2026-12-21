@@ -74,18 +74,6 @@
   margin-top: 32px;
 }
 
-/* Select for languages */
-.language-select {
-  border-radius: 8px;
-  padding: 6px 10px;
-  font-family: inherit;
-  font-size: var(--font-size-input);
-  min-height: var(--control-height);
-  box-sizing: border-box;
-  background: white;
-  border: 1px solid #d4d3e8;
-}
-
 /* Header ("Вхід", "Login") */
 .login-title {
   font-weight: 700;
