@@ -1,6 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap");
-
-
 body {
 	background: #f5f3ff;
 }
@@ -13,7 +10,8 @@ body {
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  min-height: 100vh;
+  min-height: calc(100dvh - var(--safe-top));
+  box-sizing: border-box;
   background: #f5f3ff;
   padding: 32px 20px;
 }
@@ -53,13 +51,13 @@ body {
   line-height: 1.4;
 }
 
-.login__field input,
+.login__field .login__input,
 .login__field select,
 .login__field textarea {
   padding: 0.6rem 0.8rem;
   font-size: 1rem;
   border: 1px solid #ccc;
-  border-radius: 6px;
+  border-radius: var(--radius-input);
   background-color: #fff;
   box-sizing: border-box;
 }
@@ -92,52 +90,40 @@ textarea.login__input {
 	border-bottom-color: #6A679E;
 }
 
-.login__submit {
+.login__submit,
+.signup__submit,
+.reset__submit,
+.button.login__submit,
+.button.signup__submit,
+.button.reset__submit {
 	background: #481f9a;
 	font-size: 14px;
 	margin-top: 20px;
-	padding: 16px 20px;
+	padding: 12px 20px;
+	min-height: var(--button-height);
+	box-sizing: border-box;
 	border-radius: 10px;
 	border: 1px solid #D4D3E8;
 	text-transform: uppercase;
 	font-weight: 700;
 	display: flex;
 	align-items: center;
+	justify-content: center;
 	width: 100%;
+	max-width: none;
 	color: #ebebf3;
-	box-shadow: 0px 2px 2px #5C5696;
+	box-shadow: 0 2px 6px rgba(72, 31, 154, 0.15);
 	cursor: pointer;
 	transition: .2s;
 }
 
 .login__submit:active,
 .login__submit:focus,
-.login__submit:hover {
-	border-color: #6A679E;
-	outline: none;
-}
-
-.signup__submit {
-	background: #481f9a;
-	font-size: 14px;
-	margin-top: 20px;
-	padding: 16px 20px;
-	border-radius: 10px;
-	border: 1px solid #D4D3E8;
-	text-transform: uppercase;
-	font-weight: 700;
-	display: flex;
-	align-items: center;
-	width: 100%;
-	color: #ebebf3;
-	box-shadow: 0px 2px 2px #5C5696;
-	cursor: pointer;
-	transition: .2s;
-}
-
+.login__submit:hover,
 .signup__submit:active,
 .signup__submit:focus,
-.signup__submit:hover {
+.signup__submit:hover,
+.reset__submit:hover {
 	border-color: #6A679E;
 	outline: none;
 }
@@ -150,21 +136,7 @@ textarea.login__input {
 }
 
 .reset__submit {
-  background: #481f9a;
-  font-size: 14px;
   margin-top: 32px;
-  padding: 16px 20px;
-  border-radius: 10px;
-  border: 1px solid #D4D3E8;
-  text-transform: uppercase;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  color: #ebebf3;
-  box-shadow: 0px 2px 2px #5C5696;
-  cursor: pointer;
-  transition: .2s;
-  width: 100%;
 }
 
 .social-signup {
@@ -207,8 +179,8 @@ textarea.login__input {
 }
 
 .social-login__icon {
-	width: 40px;
-  height: 40px;
+	width: 45px;
+  height: 45px;
 	text-decoration: none;
 	text-shadow: 0px 0px 8px #7875B5;
 }
@@ -232,9 +204,7 @@ button img {
   height: 24px;
 }
 
-button:focus,
 button:hover {
-  outline: none;
   box-shadow: none;
 }
 

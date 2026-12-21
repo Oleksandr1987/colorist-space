@@ -63,7 +63,7 @@
     <h2 class="settings-section-title">
       <%= t("settings.language.title") %>
     </h2>
-    <select class="input-line settings-language-select" aria-label="<%= t('settings.language.title') %>"
+    <select class="settings-language-select" aria-label="<%= t('settings.language.title') %>"
       onchange="window.location = window.location.pathname + '?locale=' + this.value;">
       <% %w[uk en].each do |locale| %>
         <option value="<%= locale %>" <%= "selected" if I18n.locale.to_s == locale %>>

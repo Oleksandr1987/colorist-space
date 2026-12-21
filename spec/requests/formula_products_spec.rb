@@ -47,6 +47,27 @@ RSpec.describe "FormulaProducts" do
       expect(response.body).to include('value="color"')
     end
 
+    it "defaults to color when category is missing" do
+      get new_formula_product_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('value="color"')
+    end
+
+    it "defaults to color when category is invalid" do
+      get new_formula_product_path(category: "unknown")
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('value="color"')
+    end
+
+    it "builds an additive product from category param" do
+      get new_formula_product_path(category: "additive")
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('value="additive"')
+    end
+
     it "builds an oxidant product from category param" do
       get new_formula_product_path(category: "oxidant")
 

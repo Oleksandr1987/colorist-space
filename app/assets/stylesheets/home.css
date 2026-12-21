@@ -74,15 +74,6 @@
   margin-top: 32px;
 }
 
-/* Select for languages */
-.language-select {
-  border-radius: 8px;
-  padding: 6px 10px;
-  font-size: 16px;
-  background: white;
-  border: 1px solid #d4d3e8;
-}
-
 /* Header ("Вхід", "Login") */
 .login-title {
   font-weight: 700;
@@ -94,19 +85,7 @@
 .social-login h3 {
   margin-top: 25px;
   margin-bottom: 10px;
-  font-size: 14px;
   color: #481f9a;
-}
-
-.social-icons {
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-}
-
-.social-login__icon {
-  width: 45px;
-  height: 45px;
 }
 
 .home-register-label {

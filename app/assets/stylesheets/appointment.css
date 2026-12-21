@@ -29,7 +29,7 @@
 
 .appointment-header-action {
   width: 40px;
-  height: 40px;
+  height: var(--control-height);
   padding: 0;
   border: 1px solid #ccc;
   border-radius: 9px;
@@ -520,7 +520,7 @@
   flex-direction: column;
   width: 100%;
   max-width: 760px;
-  height: calc(100dvh - 110px);
+  height: calc(100dvh - var(--bottom-nav-height) - var(--safe-top) - 32px);
   min-height: 0;
   margin: 0 auto;
   overflow: hidden;
@@ -606,7 +606,9 @@
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 0 2px 100px 0;
+  /* Keep record actions above the fixed filter controls. */
+  margin-bottom: 56px;
+  padding: 0 2px 8px 0;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
 
@@ -701,7 +703,7 @@
 
 .appointments-filter-actions .analytics-floating-filter-button,
 .appointments-filter-actions .analytics-floating-reset-button {
-  bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--bottom-nav-height) + 16px);
 }
 
 .appointments-filter-count {
@@ -789,7 +791,7 @@
 
 @media (max-width: 600px) {
   .appointments-history {
-    height: calc(100dvh - 110px);
+    height: calc(100dvh - var(--bottom-nav-height) - var(--safe-top) - 32px);
   }
 
   .appointments-history-title {

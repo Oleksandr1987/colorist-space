@@ -1,8 +1,4 @@
 /* FORM */
-.form-input {
-  width: 140px;
-}
-
 .form-input.small {
   max-width: 120px;
 }
@@ -91,7 +87,7 @@ body main {
   display: flex;
   justify-content: center;
   padding: 0;
-  background: #cdbdce;
+  background: var(--ui-surface-tint);
   overflow: hidden;
 }
 
@@ -108,7 +104,7 @@ body main {
   display: flex;
   flex-direction: column;
   padding: 0;
-  background: #cdbdce;
+  background: var(--ui-surface-tint);
   border-radius: 0;
   box-sizing: border-box;
   position: relative;
@@ -351,7 +347,7 @@ body main {
 .analytics-floating-filter-button {
   position: fixed;
   right: 1.6rem;
-  bottom: 5rem;
+  bottom: calc(var(--bottom-nav-height) + 16px);
   height: 48px;
   display: flex;
   align-items: center;
@@ -365,7 +361,7 @@ body main {
   font-family: inherit;
   font-size: 0.95rem;
   font-weight: 600;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 4px 14px rgba(48, 36, 59, 0.16);
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
@@ -383,7 +379,7 @@ body main {
 .analytics-floating-reset-button {
   position: fixed;
   left: 1.6rem;
-  bottom: 5rem;
+  bottom: calc(var(--bottom-nav-height) + 16px);
   height: 48px;
   display: flex;
   align-items: center;
@@ -394,7 +390,7 @@ body main {
   color: #481f9a;
   font-size: 0.95rem;
   font-weight: 600;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 4px 14px rgba(48, 36, 59, 0.16);
   text-decoration: none;
   white-space: nowrap;
   z-index: 100;
@@ -609,14 +605,14 @@ body.modal-open {
 /* ===== ANALYTICS FILTER — COMPACT DESIGN ===== */
 .analytics-filter-modal,
 .analytics-filter-modal-content {
-  background: #cdbdce;
+  background: var(--ui-surface-tint);
 }
 
 /* HEADER — SAME SURFACE AS CONTENT */
 .analytics-filter-modal-header {
   min-height: 58px;
   padding: 10px 20px;
-  background: #cdbdce;
+  background: var(--ui-surface-tint);
   border-bottom: 1px solid rgba(80, 65, 85, 0.14);
   box-shadow: none;
 }
@@ -628,8 +624,8 @@ body.modal-open {
 }
 
 .analytics-filter-close {
-  width: 32px;
-  height: 32px;
+  width: var(--touch-target-size);
+  height: var(--touch-target-size);
 }
 
 .analytics-filter-close .wiz-icon {
@@ -638,7 +634,7 @@ body.modal-open {
 }
 
 .analytics-filter-save {
-  min-height: 32px;
+  min-height: var(--touch-target-size);
   padding: 0 16px;
   border-radius: 8px;
   font-size: 12px;
@@ -810,7 +806,7 @@ body.modal-open {
 .service-wrapper.analytics-page {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 110px);
+  height: calc(100dvh - var(--bottom-nav-height) - var(--safe-top) - 32px);
   min-height: 0;
   overflow: hidden;
   box-sizing: border-box;
@@ -829,6 +825,8 @@ body.modal-open {
 /* Only tab content scrolls */
 .analytics-page .analytics-scroll-content {
   flex: 1 1 auto;
+  /* Reserve a strip for the floating filters; the last row stays usable. */
+  margin-bottom: 56px;
   min-height: 0;
   min-width: 0;
   overflow-y: auto;
@@ -896,10 +894,6 @@ body.modal-open {
     flex-wrap: wrap;
   }
 
-  .form-input {
-    width: 100%;
-  }
-
   .form-button.primary {
     width: 100%;
     max-width: 240px;
@@ -931,7 +925,7 @@ body.modal-open {
   }
 
   .analytics-filter-save {
-    min-height: 32px;
+    min-height: var(--touch-target-size);
     padding: 0 12px;
     font-size: 11px;
   }
@@ -1016,6 +1010,6 @@ body.modal-open {
   }
 
   .service-wrapper.analytics-page {
-    height: calc(100dvh - 110px);
+    height: calc(100dvh - var(--bottom-nav-height) - var(--safe-top) - 32px);
   }
 }

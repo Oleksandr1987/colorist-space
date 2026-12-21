@@ -31,9 +31,14 @@
 
 .calendar-actions .button {
   flex: 1;
+  max-width: none;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .calendar-all-button {
+  flex: 0 0 48px;
+  box-sizing: border-box;
   width: 48px;
   height: 48px;
   border: 1px solid #ddd;

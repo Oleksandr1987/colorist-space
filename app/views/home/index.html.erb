@@ -2,7 +2,7 @@
   <div class="screen">
     <div class="screen__content">
       <div class="language-switcher top-right">
-        <select class="language-select" onchange="window.location = '?locale=' + this.value;">
+        <select class="language-select" aria-label="<%= t('settings.language.title') %>" onchange="window.location = '?locale=' + this.value;">
           <option value="uk" <%= 'selected' if I18n.locale == :uk %>>
             Українська
           </option>

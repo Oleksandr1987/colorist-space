@@ -26,7 +26,7 @@
   padding: 0;
 }
 
-h2 {
+.appointment-header h2 {
   margin: 0;
   font-size: 1.3rem;
 }
@@ -68,7 +68,8 @@ h2 {
   flex: 1;
 }
 
-label {
+.form-section > label,
+.client-input-wrapper > label {
   font-weight: 600;
   margin-bottom: 0.2rem;
 }
@@ -266,8 +267,8 @@ textarea.form-input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 32px;
-  padding: 0 18px;
+  min-height: var(--touch-target-size);
+  padding: 0 14px;
   border: none;
   border-radius: 10px;
   background: #5424b5;
@@ -329,9 +330,8 @@ textarea.form-input {
   display: block;
   width: 100%;
   min-width: 0;
-  height: 42px;
-  min-height: 42px;
-  max-height: 42px;
+  height: var(--control-height);
+  min-height: var(--control-height);
   padding: 0 12px;
   margin: 0;
   box-sizing: border-box;
@@ -629,16 +629,14 @@ textarea.form-input {
 
 /* --- Mobile: Appointment Forms --- */
 @media (max-width: 480px) {
-  .form-input,
-  textarea.form-input {
+  .appointment-container .form-input {
     width: 100%;
     max-width: 100%;
     box-sizing: border-box;
-    height: 42px;
-    font-size: 16px;
+    font-size: var(--font-size-input);
   }
 
-  textarea.form-input {
+  .appointment-container textarea.form-input {
     min-height: 55px;
     height: auto;
   }
@@ -653,7 +651,7 @@ textarea.form-input {
     min-width: 0;
   }
 
-  .form-section label {
+  .appointment-container .form-section label {
     font-size: 0.95rem;
   }
 }

@@ -1,0 +1,313 @@
+/* Shared UI tokens and cross-browser form defaults. Feature-specific layouts
+   remain in their own stylesheets. */
+:root {
+  --ui-primary: #481f9a;
+  --ui-accent: #7c3aed;
+  --ui-surface-tint: #f5f3ff;
+  --ui-border: #dcd7e5;
+  --font-size-input: 16px;
+  --control-height: 46px;
+  --button-height: 48px;
+  --touch-target-size: 44px;
+  --radius-input: 10px;
+  --radius-card: 12px;
+  --radius-button: 10px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --desktop-content-width: 960px;
+}
+
+/* Preserve browser zoom and native date/time/selection behavior. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body > main {
+  box-sizing: border-box;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px))
+                  max(16px, env(safe-area-inset-right, 0px));
+}
+
+body:has(> .bottom-nav) > main {
+  padding-bottom: calc(var(--bottom-nav-height) + 16px);
+}
+
+/* A consistent baseline without sizing checkboxes, radio buttons,
+   hidden inputs, native file pickers or compact wizard quantity fields. */
+.login__field .login__input:not(textarea),
+.form-section > .form-input:not(textarea),
+.form-section > .phone-input-wrapper > .form-input,
+.client-name-field > .form-input,
+.appointment-container .appointment-time-field input[type="time"],
+.analytics-date-fields .form-input {
+  min-height: var(--control-height);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: var(--font-size-input);
+  border-radius: var(--radius-input);
+}
+
+.login__field textarea,
+.form-section textarea {
+  min-width: 0;
+  max-width: 100%;
+  font-family: inherit;
+  font-size: var(--font-size-input);
+  box-sizing: border-box;
+}
+
+.login__field .password-input-wrapper .password-input {
+  padding-right: 54px;
+}
+
+:where(input, select, textarea, button) {
+  font-family: inherit;
+}
+
+/* WebKit's native menulist can ignore min-height. Keep the real select
+   and native picker, but style the closed control consistently. */
+.language-select,
+.settings-language-select {
+  -webkit-appearance: none;
+  appearance: none;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  box-sizing: border-box;
+  padding: 8px 36px 8px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-input);
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-input);
+  line-height: normal;
+}
+
+@media (forced-colors: active) {
+  .language-select,
+  .settings-language-select {
+    -webkit-appearance: auto;
+    appearance: auto;
+    background-image: none;
+    padding-right: 12px;
+  }
+}
+
+:where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+/* Preserve specialized compact controls while preventing small native
+   editable-field fonts, including the WebKit select default. */
+@media (max-width: 768px) {
+  :where(input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"]), select, textarea) {
+    font-size: var(--font-size-input);
+  }
+}
+
+/* Explicit focus treatment for fields with existing outline resets. */
+.login__input:focus-visible,
+.form-input:focus-visible,
+.appointment-save-button:focus-visible,
+.wiz-item:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+.login__submit:focus-visible,
+.signup__submit:focus-visible,
+.reset__submit:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+.login__submit:disabled,
+.signup__submit:disabled,
+.reset__submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.appointment-header,
+.form-modal-header {
+  gap: 8px;
+  min-height: var(--touch-target-size);
+}
+
+.appointment-header-left {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.appointment-header h2,
+.form-modal-header h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.appointment-header .appointment-save-button,
+.form-modal-header .appointment-save-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.form-modal-header {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+}
+
+.appointment-header .back-link.inline,
+.form-modal-close,
+.calendar-header .nav-btn {
+  flex-shrink: 0;
+  min-width: var(--touch-target-size);
+  min-height: var(--touch-target-size);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.appointments-history .appointment-action-button {
+  width: var(--touch-target-size);
+  height: var(--touch-target-size);
+}
+
+.appointments-history .appointments-search-input {
+  height: var(--control-height);
+  font-size: var(--font-size-input);
+}
+
+/* Full-height pages use the navigation's actual height, not a magic number.
+   Leave their existing inner scroll areas in control of scrolling. */
+body:has(> .bottom-nav) > main:has(> .calendar-wrapper),
+body:has(> .bottom-nav) > main:has(> .wizard-screen),
+body:has(> .bottom-nav) > main:has(.client-form),
+body:has(> .bottom-nav) > main:has(.client-profile-container) {
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  height: calc(100dvh - var(--bottom-nav-height) - var(--safe-top));
+}
+
+body > main:has(> .calendar-wrapper) {
+  max-width: none;
+}
+
+.calendar-wrapper,
+.client-form-container,
+.client-profile-container {
+  height: calc(100dvh - var(--bottom-nav-height) - var(--safe-top));
+}
+
+/* Fixed overlays need their own inset padding. */
+.wizard-modal-content,
+.color-sheet,
+.care-products-modal-content,
+.analytics-filter-modal-content {
+  box-sizing: border-box;
+  padding-top: var(--safe-top);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+
+@media (max-width: 768px) {
+  .service-wrapper:not(.analytics-page) {
+    height: calc(100dvh - var(--bottom-nav-height) - var(--safe-top) - 32px);
+    padding-bottom: 16px;
+  }
+
+  .service-wrapper.analytics-page {
+    height: calc(100dvh - var(--bottom-nav-height) - var(--safe-top) - 32px);
+  }
+}
+
+@media (max-width: 360px) {
+  .appointment-header h2,
+  .form-modal-header h2 {
+    font-size: 16px;
+  }
+
+  .appointment-header .appointment-save-button,
+  .form-modal-header .appointment-save-button,
+  .wizard-top .appointment-save-button {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+
+  .appointment-header-left {
+    gap: 4px;
+  }
+
+  .wizard-modal .modal-header h2 {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 17px;
+  }
+
+  .calendar-wrapper {
+    padding-inline: 12px;
+  }
+}
+
+@media (min-width: 1024px) {
+  body > main:has(> .clients-page, > .appointments-history, > .service-wrapper, > .service-form-wrapper, > .appointment-container, > .settings-page, > .subscription-page, .client-profile-container) {
+    max-width: var(--desktop-content-width);
+  }
+
+  .calendar-wrapper {
+    max-width: 820px;
+  }
+
+  .clients-container,
+  .appointments-history {
+    max-width: 920px;
+  }
+
+  .client-form-wrapper,
+  .appointment-container,
+  .service-form-wrapper,
+  .settings-page,
+  .subscription-page {
+    max-width: 600px;
+  }
+
+  .client-profile-container {
+    max-width: 760px;
+  }
+
+  .service-wrapper {
+    max-width: 800px;
+    margin-top: 24px;
+  }
+
+  .service-wrapper.analytics-page {
+    max-width: 920px;
+    height: calc(100dvh - var(--bottom-nav-height) - var(--safe-top) - 56px);
+    margin-bottom: 0;
+  }
+
+  .analytics-floating-filter-button {
+    right: max(24px, calc((100vw - var(--desktop-content-width)) / 2 + 24px));
+  }
+
+  .analytics-floating-reset-button {
+    left: max(24px, calc((100vw - var(--desktop-content-width)) / 2 + 24px));
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiz-item img,
+  .login__submit,
+  .signup__submit,
+  .reset__submit {
+    transition: none;
+  }
+}
